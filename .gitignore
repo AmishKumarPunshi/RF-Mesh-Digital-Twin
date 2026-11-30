@@ -1,0 +1,13 @@
+.vs/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+ipch/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+*.sdf
+*.aps
+*.vcxproj.user
