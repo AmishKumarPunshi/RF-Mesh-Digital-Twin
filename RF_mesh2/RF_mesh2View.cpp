@@ -13,6 +13,8 @@ BEGIN_MESSAGE_MAP(CRFmesh2View, CView)
     ON_WM_TIMER()
     ON_WM_DESTROY()
     ON_WM_LBUTTONDOWN()
+    ON_WM_RBUTTONDOWN()
+    ON_WM_KEYDOWN()
 END_MESSAGE_MAP()
 
 // ============================================================================
@@ -55,13 +57,15 @@ void CRFmesh2View::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == 1)
     {
         UpdateSimulation();
+        UpdatePaths();
+        StepRace();
         Invalidate(FALSE);
     }
     CView::OnTimer(nIDEvent);
 }
 
 // ============================================================================
-// Place 50 nodes, guaranteed >= 10 m apart
+// Place 50 nodes, guaranteed >= 10 m apart and outside obstacles
 // ============================================================================
 void CRFmesh2View::InitializeUsers()
 {
@@ -83,7 +87,7 @@ void CRFmesh2View::InitializeUsers()
         u.heading = angleDist(m_rng);
         u.color = RGB(220, 50, 50);
 
-        bool valid = true;
+        bool valid = !HitsObstacle(u.x, u.y);
         for (const auto& existing : m_users)
         {
             float dx = u.x - existing.x;
@@ -108,6 +112,8 @@ void CRFmesh2View::UpdateSimulation()
 
     for (int i = 0; i < (int)m_users.size(); ++i)
     {
+        if (IsRacer(i)) continue;      // racers are moved by StepRace
+
         User& u = m_users[i];
 
         float newX = u.x + SPEED * cos(u.heading);
@@ -116,8 +122,9 @@ void CRFmesh2View::UpdateSimulation()
         bool tooClose = IsTooCloseToOthers(i, newX, newY);
         bool nearEdge = (newX < EDGE_MARGIN || newX > GRID_SIZE - EDGE_MARGIN ||
             newY < EDGE_MARGIN || newY > GRID_SIZE - EDGE_MARGIN);
+        bool hitObstacle = HitsObstacle(newX, newY);
 
-        if (tooClose || nearEdge)
+        if (tooClose || nearEdge || hitObstacle)
         {
             u.heading = NormalizeAngle(u.heading + TURN_DEG * PI_F / 180.0f);
         }
@@ -145,13 +152,25 @@ bool CRFmesh2View::IsTooCloseToOthers(int index, float newX, float newY) const
     return false;
 }
 
+// ============================================================================
+// Obstacle check (world units)
+// ============================================================================
+bool CRFmesh2View::HitsObstacle(float x, float y) const
+{
+    for (const Obstacle& o : m_obstacles)
+    {
+        if (x >= o.left - OBSTACLE_MARGIN && x <= o.right + OBSTACLE_MARGIN &&
+            y >= o.top - OBSTACLE_MARGIN && y <= o.bottom + OBSTACLE_MARGIN)
+            return true;
+    }
+    return false;
+}
 float CRFmesh2View::NormalizeAngle(float a)
 {
     while (a < 0.0f)         a += 2.0f * PI_F;
     while (a >= 2.0f * PI_F) a -= 2.0f * PI_F;
     return a;
 }
-
 // ============================================================================
 // RENDERING
 // ============================================================================
@@ -177,6 +196,19 @@ void CRFmesh2View::DrawGrid(CDC* pDC, int w, int h)
     pDC->LineTo(0, 0);
 
     pDC->SelectObject(pOldPen);
+}
+
+// Screen y is flipped, the same way as in DrawGrid and DrawUsers
+void CRFmesh2View::DrawObstacles(CDC* pDC, int w, int h)
+{
+    for (const Obstacle& o : m_obstacles)
+    {
+        CRect r((int)(o.left / GRID_SIZE * w),
+            (int)(h - o.bottom / GRID_SIZE * h),
+            (int)(o.right / GRID_SIZE * w),
+            (int)(h - o.top / GRID_SIZE * h));
+        pDC->FillSolidRect(r, RGB(150, 150, 150));
+    }
 }
 
 void CRFmesh2View::DrawUsers(CDC* pDC, int w, int h)
@@ -221,6 +253,8 @@ void CRFmesh2View::OnDraw(CDC* pDC)
     CBitmap* pOldBmp = memDC.SelectObject(&bmp);
 
     DrawGrid(&memDC, w, h);
+    DrawObstacles(&memDC, w, h);
+    DrawPaths(&memDC, w, h);
     DrawUsers(&memDC, w, h);
 
     pDC->BitBlt(0, 0, w, h, &memDC, 0, 0, SRCCOPY);

@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="RF_mesh2.vcxproj" Id="a51ac5f2-4cd1-14c6-8bdf-53bbf575868c" />
+</Solution>
