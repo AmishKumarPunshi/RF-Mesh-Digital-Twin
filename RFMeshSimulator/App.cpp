@@ -40,7 +40,8 @@ public:
     ui::Map map{};
     CButton& button(int id) { return buttons[id-Source]; }
     void place(int id,int x,int y,int width,int height=28) {
-        GetDlgItem(id)->MoveWindow(panel+x,y,width,height);
+        GetDlgItem(id)->SetWindowPos(nullptr,panel+x,y,width,height,
+            SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOCOPYBITS|SWP_NOREDRAW);
     }
     void layout() {
         CRect r;
@@ -58,7 +59,7 @@ public:
         place(RunID,0,557,145);
         place(StopID,154,557,107);
         place(ResultsID,270,557,188);
-        Invalidate(FALSE);
+        RedrawWindow(nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
     }
     void sync() {
         bool running=worker.valid();
@@ -278,7 +279,8 @@ public:
         view.stats(g,sim,panel);
         text(g,panel,466,L"Monte Carlo benchmark",17,ui::ink,true);
         text(g,panel+216,495,L"Trials",13);
-        text(g,panel,595,cancelled?L"Cancelled. Previous results retained.":
+        text(g,panel,595,worker.valid()?L"Calculating trials. Cancel to return to the live campus.":
+            cancelled?L"Cancelled. Previous results retained.":
             !results.trials.empty()?std::to_wstring(results.trials.size())+L" trials complete. Open results to view charts or export.":
             L"Uses the current pair and layout unless randomized.",12,ui::muted);
     }

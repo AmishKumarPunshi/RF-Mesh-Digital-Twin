@@ -1,5 +1,6 @@
 #include "Radio.h"
 #include <algorithm>
+#include <limits>
 
 namespace rf {
 // Clip to the open interior. A segment on a wall never enters it.

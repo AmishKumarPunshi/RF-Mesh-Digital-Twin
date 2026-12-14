@@ -40,3 +40,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Expose background experiments, three native charts and CSV save dialogs
 - M7 implemented with async copy, atomic progress and stop, UI polling, persistent prior results, live history, two native CSV saves. Release -Full reproduced all trial totals in 2.421 s. Rebuilt quick after resolving compiler warnings.
 - Next M8 test completed interface in Release, fix issues, rebuild Debug and Release and write all six documents. No open build failures.
+
+## Fix resize repaint and verify integrated Windows application
+- M8 verification complete. Debug and Release x64 -Full passed (16.6614 s and 2.96703 s benchmark portions). Added targeted tests for directional feasibility, deadline equality, reconnect and partition. Repaint bug on maximize fixed and visually retested, including destination selection. Release GUI tested heatmap, links, towers, applying settings, race, 1000-trial progress, charts, cancellation while paused and exit while computing. Both saved CSVs checked against 3000 rows.
+- No known blocking defects. Next finish README, architecture, RF model, viva, walkthrough and test report, check Git cleanliness. Generated binaries and sample exports stay ignored.

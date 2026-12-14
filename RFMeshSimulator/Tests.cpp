@@ -5,6 +5,8 @@
 #include <iostream>
 #include <string>
 #include <chrono>
+#include <algorithm>
+#include <thread>
 #include <stdexcept>
 using namespace rf;
 #define CHECK(x) do { if (!(x)) throw std::runtime_error("line " + std::to_string(__LINE__) + " " #x); } while(false)
@@ -52,6 +54,19 @@ void radioTests() {
     double tower=coverage(w.nodes[50].pos,w,c);
     c.towers=false;
     CHECK(tower>coverage(w.nodes[50].pos,w,c));
+    // Place a pager near a tower to verify asymmetric powers and shared noise.
+    {
+        Config directional;
+        Campus pair(directional);
+        pair.nodes[0].pos={610,705};
+        Radio radio(directional);
+        radio.refresh(pair,directional,false);
+        auto up=link(radio.graph,0,50), down=link(radio.graph,50,0);
+        CHECK(up && down && near(down->received-up->received,6) && down->p>up->p);
+        directional.minimum=(down->p+up->p)/2;
+        radio.refresh(pair,directional,false);
+        CHECK(!link(radio.graph,0,50) && link(radio.graph,50,0));
+    }
     for (int t=0;t<8;++t) {
         a.refresh(w,c,true);
         d.refresh(w,c,true);
@@ -112,6 +127,11 @@ void packetTests() {
     s.advance(40);
     auto& p=s.packets[0];
     CHECK(p.state==State::Delivered && p.age==40 && p.ttl==1);
+    s.config.lifetime=40;
+    s.race(0,1);
+    s.advance(40);
+    CHECK(p.state==State::Delivered && p.age==40);
+    s.config.lifetime=c.lifetime;
     s.race(0,2);
     s.advance(100);
     CHECK(p.state==State::Delivered && p.ttl==0 && p.times==std::vector<int>({0,40,80}));
@@ -145,6 +165,12 @@ void packetTests() {
     s.race(1,0);
     s.cancel();
     CHECK(!s.racing() && p.state==State::Cancelled);
+    Simulation waiting;
+    waiting.radio.graph=Graph(waiting.world.nodes.size());
+    waiting.race(0,20);
+    CHECK(waiting.packets[0].state==State::Waiting);
+    waiting.advance(100);
+    CHECK(waiting.packets[0].sending() && waiting.packets[0].age==100);
     Simulation a,b;
     a.race(0,20); b.race(0,20);
     std::reverse(b.packets.begin(),b.packets.end());
@@ -170,6 +196,12 @@ void benchmarkTests(bool full) {
     auto first=benchmark(live,options,progress);
     CHECK(first.trials.size()==1 && progress.completed==1);
     for (auto& row : first.trials.front().rows) CHECK(!row.failed);
+    Config isolated;
+    isolated.threshold=0;
+    isolated.minimum=1;
+    isolated.lifetime=205;
+    auto partition=benchmark(Simulation(isolated),options,progress);
+    CHECK(partition.allFailed==1 && partition.stats[0].expired==1 && partition.trials[0].rows[0].ms==205);
     options.trials=7;
     options.randomPair=options.randomLayout=true;
     for (auto mode : {Static,Dynamic}) {

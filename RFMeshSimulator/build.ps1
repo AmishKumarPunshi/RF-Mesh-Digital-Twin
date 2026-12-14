@@ -10,10 +10,8 @@ foreach ($config in $configs) {
     if ($LASTEXITCODE) { throw "Build failed ($config)" }
     $bin = "$PSScriptRoot\x64\$config"
     Get-Item "$bin\RFMeshSimulator.exe" | Select-Object FullName,Length
-    if (Test-Path "$bin\CoreTests.exe") {
-        $options = @()
-        if ($Full) { $options += '--full' }
-        & "$bin\CoreTests.exe" @options
-        if ($LASTEXITCODE) { throw "Tests failed ($config)" }
-    }
+    $options = @()
+    if ($Full) { $options += '--full' }
+    & "$bin\CoreTests.exe" @options
+    if ($LASTEXITCODE) { throw "Tests failed ($config)" }
 }

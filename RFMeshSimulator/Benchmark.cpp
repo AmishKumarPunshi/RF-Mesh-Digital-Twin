@@ -3,6 +3,7 @@
 #include <numeric>
 #include <ostream>
 #include <iomanip>
+#include <limits>
 namespace rf {
 void Trial::rank() {
     first=0;
@@ -24,7 +25,8 @@ Results benchmark(const Simulation& live,Experiment options,Progress& progress) 
     for (int n=0;n<options.trials && !progress.stop;++n) {
         Config c=live.config;
         Trial trial{};
-        trial.seed=c.seed+=0x9e3779b9u*unsigned(n+1);
+        c.seed+=0x9e3779b9u*unsigned(n+1);
+        trial.seed=c.seed;
         Simulation s=live;
         s.config.seed=c.seed;
         s.mode=options.mode;
