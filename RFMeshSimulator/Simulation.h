@@ -16,7 +16,7 @@ struct Packet {
     Bans bans;
     int age=0, due=0, sent=0, flash=-100, failedFrom=-1, failedTo=-1;
     bool success=false;
-    int hops() const { return int(visited.size())-1; }
+    int hops() const { return visited.empty()?0:int(visited.size())-1; }
     int replans() const { return plans ? plans-1 : 0; }
     bool active() const { return state>=State::Planning && state<=State::Waiting; }
     bool sending() const { return state==State::Sending || state==State::Retrying; }

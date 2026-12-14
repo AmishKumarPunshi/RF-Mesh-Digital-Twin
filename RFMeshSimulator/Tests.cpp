@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <thread>
 #include <stdexcept>
+#include <limits>
+#include <sstream>
+#include <future>
 using namespace rf;
 #define CHECK(x) do { if (!(x)) throw std::runtime_error("line " + std::to_string(__LINE__) + " " #x); } while(false)
 bool near(double a,double b) { return std::abs(a-b)<1e-8; }
@@ -183,8 +186,86 @@ void packetTests() {
     }
 }
 
-#include <sstream>
-#include <future>
+void boundaryTests() {
+    Building box{L"test",0,0,10,10};
+    // A positive interval ending just inside a wall must still count that wall.
+    CHECK(clip({-100,5},{1e-11,5},box).walls==1);
+    CHECK(clip({1e-11,5},{-100,5},box).walls==1);
+    CHECK(clip({0,0},{0,0},box).walls==0);
+    CHECK(clip({10,0},{10,20},box).walls==0);
+    CHECK(clip({-5,15},{15,-5},box).walls==2);
+    CHECK(clip({0,0},{10,10},box).walls==2);
+    CHECK(clip({10,10},{5,5},box).walls==1);
+    CHECK(clip({-2,8},{2,12},box).walls==0);
+    CHECK(clip({-5,5},{0,5},box).walls==0);
+    Config c;
+    CHECK(near(propagation({0,0},{.5,0},c).loss,40));
+    CHECK(near(propagation({0,0},{100,0},c).loss,94));
+    auto blocked=propagation({350,835},{550,835},c);
+    CHECK(near(blocked.loss,40+27*std::log10(200.)+16+110*.3));
+    auto inside=propagation({400,835},{500,835},c);
+    CHECK(near(inside.loss,94+100*.3));
+    CHECK(near(probability(-80,c),1/(1+std::exp(-2.5))));
+    for (int x=-2;x<=12;++x) for (int y=-2;y<=12;++y)
+        for (int u=-2;u<=12;++u) for (int v=-2;v<=12;++v) {
+            Point a{double(x),double(y)}, b{double(u),double(v)};
+            auto ab=clip(a,b,box), ba=clip(b,a,box);
+            CHECK(ab.walls==ba.walls && near(ab.metres,ba.metres));
+            CHECK(ab.metres>=0 && ab.metres<=distance(a,b));
+        }
+}
+
+void widestTies() {
+    // Two equally wide routes share a last edge. The stronger prefix to
+    // vertex 2 must not force an extra hop through 1.
+    Campus w({});
+    Graph g(4);
+    connect(g,0,1,.9); connect(g,1,2,.9); connect(g,0,2,.8); connect(g,2,3,.7);
+    auto route=search(Widest,g,w.nodes,0,3);
+    CHECK(route.score==.7 && route.path==std::vector<int>({0,2,3}));
+    CHECK(search(Widest,g,w.nodes,0,3,{{{0,2},100}}).path==std::vector<int>({0,1,2,3}));
+}
+
+void intermittentFailure() {
+    Config c;
+    c.refresh=200;
+    c.minimum=1;
+    Simulation s(c);
+    Graph& g=s.radio.graph;
+    g=Graph(g.size());
+    connect(g,0,1,1e-12);
+    s.race(0,1);
+    g[0].clear();
+    s.advance(100);
+    auto& p=s.packets[0];
+    CHECK(p.state==State::Waiting && p.failures==1);
+    // Inject the same link at the waiting deadline without another graph rebuild.
+    s.untilRefresh=500;
+    connect(g,0,1,1e-12);
+    s.advance(200);
+    CHECK(p.failures==2 && p.bans.count({0,1}) && p.state==State::Waiting);
+    CHECK(p.current==0 && p.ttl==c.ttl && p.retransmissions==1);
+}
+
+void trialClock() {
+    Simulation live;
+    Experiment options;
+    options.randomPair=options.randomLayout=true;
+    options.trials=12;
+    Progress progress;
+    auto before=benchmark(live,options,progress);
+    live.advance(157);
+    auto after=benchmark(live,options,progress);
+    for (size_t j=0;j<before.trials.size();++j) {
+        auto& a=before.trials[j]; auto& b=after.trials[j];
+        CHECK(a.seed==b.seed && a.source==b.source && a.target==b.target && a.first==b.first);
+        for (int i=0;i<3;++i) {
+            auto& x=a.rows[i]; auto& y=b.rows[i];
+            CHECK(x.ms==y.ms && x.attempts==y.attempts && x.replans==y.replans && x.state==y.state);
+        }
+    }
+}
+
 void benchmarkTests(bool full) {
     Simulation live;
     live.advance(35);
@@ -267,14 +348,24 @@ void benchmarkTests(bool full) {
     }
 }
 
-int main(int argc,char**) try {
-    radioTests();
-    benchmarkTests(argc>1);
-    packetTests();
-    routingTests();
+int main(int argc,char**) {
+    int failures=0;
+    auto test=[&](const char* name,auto run) {
+        try { run(); }
+        catch (const std::exception& error) {
+            ++failures;
+            std::cerr<<name<<": "<<error.what()<<"\n";
+        }
+    };
+    test("radio",radioTests);
+    test("geometry",boundaryTests);
+    test("routing",routingTests);
+    test("bottleneck ties",widestTies);
+    test("packets",packetTests);
+    test("intermittent failure",intermittentFailure);
+    test("trial clock",trialClock);
+    test("benchmark",[&]{ benchmarkTests(argc>1); });
+    if (failures) return 1;
     std::cout<<"PASS ("<<(argc>1?"full":"quick")<<")\n";
     return 0;
-} catch(const std::exception& error) {
-    std::cerr<<error.what()<<"\n";
-    return 1;
 }

@@ -5,11 +5,38 @@
 #include <tuple>
 
 namespace rf {
+// A stronger, longer prefix can hide a shorter path when a later edge
+// reduces BOTH bottlenecks to the same value. Once the optimum is known,
+// minimize hops on the eligible edges. Include this work in search metrics.
+static void refineWidest(const Graph& g,int source,int target,double optimum,
+                         const Bans& bans,std::vector<int>& parent,Route& result) {
+    using Entry=std::pair<int,int>; // hops, stable ID
+    std::priority_queue<Entry,std::vector<Entry>,std::greater<Entry>> queue;
+    std::fill(parent.begin(),parent.end(),-1);
+    parent[source]=source;
+    queue.emplace(0,source);
+    while (!queue.empty()) {
+        auto [count,u]=queue.top();
+        queue.pop();
+        ++result.expanded;
+        if (u==target) return;
+        for (auto& e : g[u]) {
+            ++result.examined;
+            if (e.p<optimum || parent[e.to]!=-1 || bans.count({u,e.to})) continue;
+            // All edges now cost one hop, so first discovery is shortest.
+            parent[e.to]=u;
+            queue.emplace(count+1,e.to);
+        }
+    }
+}
+
 Route search(Algorithm algorithm, const Graph& g, const std::vector<Node>& nodes,
              int source, int target, const Bans& bans) {
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
     Route result;
+    if (source<0 || target<0 || size_t(source)>=g.size() || size_t(target)>=g.size() ||
+        (algorithm==Greedy && nodes.size()<g.size())) return result;
     // Lexicographic ordering. Prefer short equal-score prefixes, then lower IDs.
     using Entry=std::tuple<double,int,int>;
     auto worse=[algorithm](Entry a, Entry b) {
@@ -34,6 +61,8 @@ Route search(Algorithm algorithm, const Graph& g, const std::vector<Node>& nodes
         if (u==target) {
             result.found=true;
             result.score=score;
+            if (algorithm==Widest && count>1)
+                refineWidest(g,source,target,score,bans,previous,result);
             for (int v=u;v!=source;v=previous[v]) {
                 result.path.push_back(v);
                 if (algorithm==Greedy) result.score+=distance(nodes[v].pos,nodes[previous[v]].pos);

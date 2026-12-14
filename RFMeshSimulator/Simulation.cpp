@@ -1,5 +1,6 @@
 #include "Simulation.h"
 #include <algorithm>
+#include <stdexcept>
 
 namespace rf {
 // Counter-based sample. The same link at the same instant sees the same draw.
@@ -30,6 +31,7 @@ void Packet::event(const Config& c, const Campus& world, const Graph& g,
             ++failures;
             if (++consecutive>=c.retries) {
                 bans[{current,next}]=age+c.blacklist;
+                consecutive=0;
                 plan.clear();
             }
         }
@@ -44,7 +46,6 @@ void Packet::event(const Config& c, const Campus& world, const Graph& g,
         else ++it;
     }
     if (plan.size()<2 || !link(g,current,plan[1])) {
-        consecutive=0;
         auto route=search(algorithm,g,world.nodes,current,target,bans);
         ++plans;
         expanded+=route.expanded;
@@ -59,6 +60,9 @@ void Packet::event(const Config& c, const Campus& world, const Graph& g,
         }
     }
     const auto& edge=*link(g,current,plan[1]);
+    // A wait is not an attempt. Keep the streak if the very same link
+    // returns, but never charge the new receiver for another link's failure.
+    if (failedFrom!=current || failedTo!=edge.to) consecutive=0;
     state=consecutive ? State::Retrying : State::Sending;
     if (failures && failedFrom==current && flash>=times.back()) ++retransmissions;
     ++attempts;
@@ -77,6 +81,9 @@ void Simulation::cancel() {
     for (auto& p : packets) if (p.active()) p.state=State::Cancelled;
 }
 void Simulation::race(int source,int target) {
+    int enabled=config.population+(config.towers?3:0);
+    if (source<0 || target<0 || source>=enabled || target>=enabled)
+        throw std::invalid_argument("Race endpoints must be enabled nodes");
     start=now;
     for (int i=0;i<3;++i) {
         auto& p=packets[i];

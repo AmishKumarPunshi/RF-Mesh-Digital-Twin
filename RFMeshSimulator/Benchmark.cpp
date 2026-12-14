@@ -18,6 +18,7 @@ void Trial::rank() {
 }
 
 Results benchmark(const Simulation& live,Experiment options,Progress& progress) {
+    progress.completed=0;
     Results results;
     results.options=options;
     results.config=live.config;
@@ -28,17 +29,19 @@ Results benchmark(const Simulation& live,Experiment options,Progress& progress) 
         c.seed+=0x9e3779b9u*unsigned(n+1);
         trial.seed=c.seed;
         Simulation s=live;
+        // Copy positions and headings only as initial conditions. Every trial
+        // starts on a complete movement/graph period with a local packet clock.
+        s.now=0;
+        s.untilRefresh=c.refresh;
         s.config.seed=c.seed;
         s.mode=options.mode;
         s.config.frozen=options.mode!=Dynamic;
         if (options.randomLayout) s.world=Campus(c);
         else s.world.motion.seed(c.seed ^ 0xbeef1234);
-        // Hold the snapshot graph fixed for baseline. Stochastic trials
-        // share positions but start with independent stationary shadow fields.
-        if (options.randomLayout || options.mode!=Baseline) {
-            s.radio=Radio(c);
-            s.radio.refresh(s.world,c,false);
-        }
+        // A baseline preserves snapshot shadowing, but positions may have
+        // moved since the last graph refresh. Always evaluate the actual layout.
+        if (options.randomLayout || options.mode!=Baseline) s.radio=Radio(c);
+        s.radio.refresh(s.world,c,false);
         trial.source=options.source;
         trial.target=options.target;
         if (options.randomPair) {

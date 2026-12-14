@@ -5,6 +5,11 @@
 namespace rf {
 // Clip to the open interior. A segment on a wall never enters it.
 Passage clip(Point a, Point b, const Building& box) {
+    // Exact rejection also handles lines lying along a wall. Clip from the
+    // indoor end when present to retain very small positive entry distances.
+    if (std::max(a.x,b.x)<=box.left || std::min(a.x,b.x)>=box.right ||
+        std::max(a.y,b.y)<=box.low || std::min(a.y,b.y)>=box.high) return {};
+    if (box.contains(b)) std::swap(a,b);
     double start=0, end=1;
     auto slab=[&](double x, double delta, double low, double high) {
         if (delta==0) return low<x && x<high;
@@ -12,7 +17,7 @@ Passage clip(Point a, Point b, const Building& box) {
         if (t1>t2) std::swap(t1,t2);
         start=std::max(start,t1);
         end=std::min(end,t2);
-        return end-start>1e-12;
+        return end>start;
     };
     if (!slab(a.x,b.x-a.x,box.left,box.right) ||
         !slab(a.y,b.y-a.y,box.low,box.high)) return {};
