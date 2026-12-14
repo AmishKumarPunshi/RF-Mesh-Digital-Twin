@@ -1,5 +1,6 @@
 #include "Settings.h"
 #include <type_traits>
+#include <charconv>
 
 bool readNumber(CWnd& dialog,int id,double low,double high,bool integer,double& value) {
     CString text;
@@ -30,9 +31,10 @@ public:
                 if (!readNumber(*this,id,lo,hi,std::is_integral_v<T>,number)) return false;
                 v=static_cast<T>(number);
             } else {
-                CString s;
-                s.Format(L"%.12g",double(v));
-                SetDlgItemText(id,s);
+                // Shortest exact round trip, including a threshold just below 1.
+                char digits[64]{};
+                std::to_chars(digits,digits+sizeof(digits)-1,v);
+                SetDlgItemText(id,CString(digits));
             }
             return true;
         };

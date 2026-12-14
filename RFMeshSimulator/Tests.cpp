@@ -266,6 +266,158 @@ void trialClock() {
     }
 }
 
+// Independent oracle for tiny directed graphs. Enumerate every simple path
+// without using the production heap, relaxation rules or predecessor arrays.
+void comparePaths() {
+    Campus w({});
+    constexpr int size=5;
+    std::mt19937 rng(1108);
+    for (int sample=0;sample<60;++sample) {
+        Graph g(size);
+        Bans bans;
+        for (int i=0;i<size;++i) for (int j=0;j<size;++j) {
+            if (i==j || rng()%3==0) continue;
+            connect(g,i,j,.25*(1+rng()%4));
+            if (rng()%7==0) bans[{i,j}]=100;
+        }
+        for (int from=0;from<size;++from) for (int to=0;to<size;++to) {
+            double shortest=std::numeric_limits<double>::infinity(), widest=0;
+            int minHops=size;
+            auto visit=[&](auto&& self,int u,unsigned seen,double cost,double width,int hops)->void {
+                if (u==to) {
+                    shortest=std::min(shortest,cost);
+                    if (width>widest) { widest=width; minHops=hops; }
+                    else if (width==widest) minHops=std::min(minHops,hops);
+                    return;
+                }
+                for (auto& e : g[u]) {
+                    unsigned bit=1u<<e.to;
+                    if ((seen&bit) || bans.count({u,e.to})) continue;
+                    self(self,e.to,seen|bit,cost+40+100*(1/e.p-1),std::min(width,e.p),hops+1);
+                }
+            };
+            visit(visit,from,1u<<from,0,1,0);
+            for (auto which : {Dijkstra,Greedy,Widest}) {
+                auto r=search(which,g,w.nodes,from,to,bans);
+                CHECK(r.found==(widest>0));
+                if (!r.found) { CHECK(r.path.empty()); continue; }
+                CHECK(!r.path.empty() && r.path.front()==from && r.path.back()==to);
+                double sum=0, bottleneck=1;
+                for (size_t j=1;j<r.path.size();++j) {
+                    int a=r.path[j-1], b=r.path[j];
+                    auto edge=link(g,a,b);
+                    CHECK(edge && !bans.count({a,b}));
+                    sum+=edge->delay;
+                    bottleneck=std::min(bottleneck,edge->p);
+                }
+                if (which==Dijkstra) CHECK(near(sum,shortest) && near(r.score,sum));
+                if (which==Widest) CHECK(widest==bottleneck && r.score==widest && int(r.path.size())==minHops+1);
+            }
+        }
+    }
+}
+
+void shadowTests() {
+    Config c;
+    c.population=2;
+    c.towers=false;
+    c.rho=-1;
+    Campus world(c);
+    world.nodes[0].pos={50,50};
+    world.nodes[1].pos={100,50};
+    Radio radio(c);
+    auto signal=[&]() {
+        auto e=link(radio.graph,0,1);
+        CHECK(e);
+        return e->received;
+    };
+    radio.refresh(world,c,false);
+    double first=signal();
+    double clear=c.pagerPower-propagation({50,50},{100,50},c).loss;
+    radio.refresh(world,c,true);
+    CHECK(near(first+signal(),2*clear));
+    c.minimum=1;
+    radio.refresh(world,c,true);
+    CHECK(radio.graph[0].empty());
+    c.minimum=.05;
+    radio.refresh(world,c,false);
+    CHECK(near(first,signal()));
+    c.rho=1;
+    radio.refresh(world,c,true);
+    CHECK(near(first,signal()));
+    for (bool towers : {true,false}) {
+        c.towers=towers;
+        for (int x=10;x<1000;x+=79) for (int y=0;y<1000;y+=93) {
+            Point p{double(x),double(y)};
+            double direct=0;
+            for (auto& n : world.nodes) if (!n.tower || towers)
+                direct=std::max(direct,probability(c.pagerPower+c.pagerGain+n.gain-propagation(p,n.pos,c).loss,c));
+            CHECK(near(coverage(p,world,c),direct));
+        }
+    }
+}
+
+void baselineSnapshot() {
+    Config c;
+    c.population=2;
+    c.towers=false;
+    c.sigma=0;
+    c.threshold=-60;
+    c.lifetime=55;
+    Simulation live(c);
+    auto& nodes=live.world.nodes;
+    nodes[0].pos={0,0}; nodes[1].pos={1000,1000};
+    live.radio.refresh(live.world,c,false);
+    CHECK(!link(live.radio.graph,0,1));
+    nodes[1].pos={1,0}; // current layout changed between graph refreshes
+    Progress p;
+    auto r=benchmark(live,{2,0,1,Baseline},p);
+    CHECK(r.tied==2 && r.stats[0].mean==40 && !link(live.radio.graph,0,1));
+    bool rejected=false;
+    try { live.race(0,2); } catch (const std::invalid_argument&) { rejected=true; }
+    CHECK(rejected && !live.racing());
+    CHECK(live.packets[0].hops()==0);
+    p.stop=true;
+    CHECK(benchmark(live,{1,0,1,Static},p).trials.empty() && !p.completed);
+    r.options.randomPair=true;
+    r.config.minimum=std::nextafter(1.,0.);
+    std::stringstream csv;
+    r.csv(csv,false);
+    std::string row,cell;
+    std::getline(csv,row);
+    std::getline(csv,row);
+    std::stringstream fields(row);
+    for (int i=0;i<=32;++i) {
+        CHECK(std::getline(fields,cell,','));
+        if (i==5 || i==6) CHECK(cell.empty());
+        if (i==32) CHECK(std::stod(cell)==r.config.minimum);
+    }
+}
+
+// Verify the rank mask from simulated terminal times, then fingerprint every
+// reproducible field so Debug/Release output can be compared independently.
+void checkTrials(const Results& run) {
+    uint64_t hash=14695981039346656037ull;
+    auto mix=[&](uint64_t value){ hash=(hash^value)*1099511628211ull; };
+    for (auto& t : run.trials) {
+        mix(t.seed); mix(t.source); mix(t.target); mix(t.first);
+        for (int i=0;i<3;++i) {
+            auto& a=t.rows[i];
+            bool fastest=a.delivered();
+            for (auto& b : t.rows) if (b.delivered() && b.ms<a.ms) fastest=false;
+            CHECK(fastest==bool(t.first&(1<<i)));
+            CHECK(a.hops<=run.config.ttl && a.ms<=run.config.lifetime);
+            CHECK(a.hops+a.failed<=a.attempts && a.attempts<=a.hops+a.failed+1);
+            CHECK(a.rtx<=a.failed && a.ms>=a.hops*run.config.success+a.failed*run.config.timeout);
+            CHECK(a.state!=State::Exhausted || a.hops==run.config.ttl);
+            CHECK(a.state!=State::Expired || a.ms==run.config.lifetime);
+            mix(unsigned(a.state)); mix(a.ms); mix(a.hops); mix(a.attempts); mix(a.failed);
+            mix(a.rtx); mix(a.replans); mix(a.expanded); mix(a.examined);
+        }
+    }
+    std::cout<<"Trial fingerprint (excluding CPU): "<<std::hex<<hash<<std::dec<<"\n";
+}
+
 void benchmarkTests(bool full) {
     Simulation live;
     live.advance(35);
@@ -313,6 +465,7 @@ void benchmarkTests(bool full) {
     CHECK(results.allFailed==1 && results.tied==1 && a.ties==1 && a.wins==1);
     CHECK(near(a.rate,200./3) && near(a.winRate,100./3) && a.mean==60 && a.sd==20);
     CHECK(a.median==60 && a.p95==80 && a.low<a.rate && a.high>a.rate);
+    CHECK(near(a.low,20.76596008020477) && near(a.high,93.85080552796038));
     CHECK(results.stats[2].rate==0 && results.stats[2].expired==3);
     for (bool raw : {true,false}) {
         std::stringstream data;
@@ -328,7 +481,7 @@ void benchmarkTests(bool full) {
     }
     Progress cancel;
     auto task=std::async(std::launch::async,[&]{return benchmark(live,{},cancel);});
-    while (!cancel.completed) std::this_thread::yield();
+    while (!cancel.completed && task.wait_for(std::chrono::milliseconds(1))!=std::future_status::ready) {}
     cancel.stop=true;
     CHECK(task.get().trials.size()<1000);
     CHECK(live.now==35 && live.world.nodes[2].pos.x==at.x && !live.racing());
@@ -337,6 +490,7 @@ void benchmarkTests(bool full) {
         Simulation initial;
         auto run=benchmark(initial,{},progress);
         CHECK(progress.completed==1000 && run.trials.size()==1000);
+        checkTrials(run);
         int total=run.tied+run.allFailed;
         for (auto& row : run.stats) {
             total+=row.wins;
@@ -364,6 +518,9 @@ int main(int argc,char**) {
     test("packets",packetTests);
     test("intermittent failure",intermittentFailure);
     test("trial clock",trialClock);
+    test("enumerated paths",comparePaths);
+    test("shadow and coverage",shadowTests);
+    test("snapshot baseline",baselineSnapshot);
     test("benchmark",[&]{ benchmarkTests(argc>1); });
     if (failures) return 1;
     std::cout<<"PASS ("<<(argc>1?"full":"quick")<<")\n";

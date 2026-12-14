@@ -153,13 +153,16 @@ void Results::csv(std::ostream& out,bool raw) const {
     auto& c=config;
     for (int i=0;i<3;++i) {
         auto& a=stats[i];
-        out<<labels[i]<<','<<modes[options.mode]<<','<<c.seed<<','<<snapshot<<','<<trials.size()<<','
-           <<options.source<<','<<options.target<<','<<options.randomPair<<','<<options.randomLayout<<','
+        out<<labels[i]<<','<<modes[options.mode]<<','<<c.seed<<','<<snapshot<<','<<trials.size()<<',';
+        if (options.randomPair) out<<",,";
+        else out<<options.source<<','<<options.target<<',';
+        out<<std::setprecision(std::numeric_limits<double>::max_digits10)
+           <<options.randomPair<<','<<options.randomLayout<<','
            <<c.population<<','<<c.towers<<','<<c.speed<<','<<c.ttl<<','<<c.success<<','<<c.timeout<<','
            <<c.retries<<','<<c.blacklist<<','<<c.lifetime<<','<<c.refresh<<','<<c.pagerPower<<','
            <<c.relayPower<<','<<c.pagerGain<<','<<c.relayGain<<','<<c.d0<<','<<c.loss0<<','<<c.exponent<<','
            <<c.wall<<','<<c.interior<<','<<c.threshold<<','<<c.width<<','<<c.sigma<<','<<c.rho<<','<<c.minimum
-           <<','<<a.delivered<<','<<trials.size()-a.delivered<<','<<a.rate<<','<<a.low<<','<<a.high<<',';
+           <<std::setprecision(12)<<','<<a.delivered<<','<<trials.size()-a.delivered<<','<<a.rate<<','<<a.low<<','<<a.high<<',';
         if (a.delivered) out<<a.mean<<','<<a.median<<','<<a.sd<<','<<a.p95;
         else out<<",,,";
         out<<','<<a.hops<<','<<a.attempts<<','<<a.failed<<','<<a.rtx<<','<<a.replans<<','<<a.cpu<<','
