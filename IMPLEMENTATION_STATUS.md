@@ -24,3 +24,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Run independent packet races on a deterministic virtual clock
 - M4 complete. Timed completions, failure flashes, retries, directed bans, waiting, deadlines, TTL and same-link/time sampling. Mobility every 10 ms. Debug x64 app and quick tests passed including reversed algorithm order and partitioned clock steps.
 - No known simulation failures. Next connect MFC to Simulation for selection, animation, settings and live counters. Then coverage, benchmark, analytics and delivery.
+
+## Connect MFC controls, settings, map and live race telemetry
+- M5 built Debug x64 and passed quick suite. Visually launched Debug, selected tower 51, raced to pager 20, observed Dijkstra/Greedy delivery at 40 ms and Widest TTL after 420 ms, pause/resume and close. Removed GDI+ colour warnings and rebuilt.
+- No known blockers. Next add cached coverage, then background trials, summary, charts and export, complete GUI checks and M8.
