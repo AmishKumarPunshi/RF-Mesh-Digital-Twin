@@ -34,8 +34,8 @@ static PointF mix(PointF a,PointF b,float t) {
     return {a.X+(b.X-a.X)*t,a.Y+(b.Y-a.Y)*t};
 }
 
-static Color gradient(double p) {
-    return Color(123,BYTE(235*std::min(1.,2-2*p)),BYTE(195*std::min(1.,2*p)),40);
+static Color gradient(double p,BYTE opacity) {
+    return Color(opacity,BYTE(235*std::min(1.,2-2*p)),BYTE(195*std::min(1.,2*p)),40);
 }
 void Display::updateCoverage(const rf::Simulation& s) {
     if (!heat || (overlay && (s.config.frozen || s.now-sampled<500))) return;
@@ -43,7 +43,7 @@ void Display::updateCoverage(const rf::Simulation& s) {
     overlay=std::make_unique<Bitmap>(cells,cells,PixelFormat32bppARGB);
     for (int y=0;y<cells;++y) for (int x=0;x<cells;++x) {
         rf::Point p{(x+.5)*rf::side/cells,rf::side-(y+.5)*rf::side/cells};
-        overlay->SetPixel(x,y,gradient(rf::coverage(p,s.world,s.config)));
+        overlay->SetPixel(x,y,gradient(rf::coverage(p,s.world,s.config),opacity));
     }
     sampled=s.now;
 }
@@ -57,7 +57,7 @@ void Display::campus(Graphics& g,const rf::Simulation& s,Map m) const {
         int x=m.x+m.size-155;
         text(g,x,10,L"Best outgoing link",12,ink,true);
         for (int i=0;i<=150;++i) {
-            Pen pen(gradient(i/150.));
+            Pen pen(gradient(i/150.,opacity));
             g.DrawLine(&pen,x+i,28,x+i,37);
         }
         text(g,x,38,L"0%             50%           100%",11);

@@ -9,7 +9,7 @@ using namespace Gdiplus;
 using ui::text;
 
 enum Control { Source=300, Target, Random, Race, Pause, Clear, Reset, SettingsID,
-               Freeze, Towers, Links, Planned, Actual, Heat, Rate, Last };
+               Freeze, Towers, Links, Planned, Actual, Heat, Rate, Opacity, Last };
 enum BenchControl { ModeID=400, CountID, PairID, LayoutID, RunID, StopID, ResultsID };
 class Main : public CDialog {
 public:
@@ -21,6 +21,7 @@ public:
     int selecting=0;
     CButton buttons[Rate-Source];
     CComboBox rate;
+    CComboBox opacity;
     CComboBox modes;
     CEdit trialCount;
     CButton benchButtons[5];
@@ -52,6 +53,7 @@ public:
         for (int i=0;i<8;++i) place(Source+i,(i%4)*116,60+34*(i/4),110);
         for (int i=0;i<6;++i) place(Freeze+i,(i%3)*155,144+30*(i/3),150);
         place(Rate,146,212,144,160);
+        place(Opacity,389,212,69,110);
         place(ModeID,0,493,203,140);
         place(CountID,277,493,90,24);
         place(PairID,0,523,180);
@@ -77,6 +79,7 @@ public:
         button(Planned).SetCheck(view.planned);
         button(Actual).SetCheck(view.actual);
         button(Heat).SetCheck(view.heat);
+        opacity.EnableWindow(view.heat && !running);
         Invalidate(FALSE);
     }
     BOOL OnInitDialog() override {
@@ -107,6 +110,10 @@ public:
         rate.SetFont(GetFont());
         for (auto label : {L"0.05×  Slow",L"0.1×  Demo",L"0.5×",L"1×  Real time",L"4×  Fast"}) rate.AddString(label);
         rate.SetCurSel(1);
+        opacity.Create(style|CBS_DROPDOWNLIST,CRect(),this,Opacity);
+        opacity.SetFont(GetFont());
+        for (auto label : {L"25%",L"50%",L"75%"}) opacity.AddString(label);
+        opacity.SetCurSel(1);
         SetWindowPos(nullptr,0,0,1150,720,SWP_NOMOVE|SWP_NOZORDER);
         CenterWindow();
         layout();
@@ -215,6 +222,11 @@ public:
         case Planned: view.planned=!view.planned; break;
         case Actual: view.actual=!view.actual; break;
         case Heat: view.heat=!view.heat; break;
+        case Opacity:
+            if (HIWORD(w)!=CBN_SELCHANGE) return TRUE;
+            view.opacity=BYTE(64*(1+opacity.GetCurSel()));
+            view.overlay.reset();
+            break;
         }
         if (id==Towers || id==Reset || id==SettingsID || id==Heat || id==Freeze) view.overlay.reset();
         view.updateCoverage(sim);
@@ -276,6 +288,7 @@ public:
         text(g,panel,35,selecting==Source?L"Click a source on the map.":selecting==Target?
             L"Click a destination on the map.":L"Hover over a pager or tower to inspect it.",13,ui::muted);
         text(g,panel,214,L"Animation speed",13,ui::ink,true);
+        text(g,panel+307,214,L"Heat opacity",12,ui::muted);
         view.stats(g,sim,panel);
         text(g,panel,466,L"Monte Carlo benchmark",17,ui::ink,true);
         text(g,panel+216,495,L"Trials",13);

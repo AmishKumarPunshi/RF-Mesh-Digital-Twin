@@ -44,3 +44,8 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Fix resize repaint and verify integrated Windows application
 - M8 verification complete. Debug and Release x64 -Full passed (16.6614 s and 2.96703 s benchmark portions). Added targeted tests for directional feasibility, deadline equality, reconnect and partition. Repaint bug on maximize fixed and visually retested, including destination selection. Release GUI tested heatmap, links, towers, applying settings, race, 1000-trial progress, charts, cancellation while paused and exit while computing. Both saved CSVs checked against 3000 rows.
 - No known blocking defects. Next finish README, architecture, RF model, viva, walkthrough and test report, check Git cleanliness. Generated binaries and sample exports stay ignored.
+
+## Finish adjustable coverage and document the simulator, viva and test evidence
+- M1–M8 complete. All six documents under RFMeshSimulator. Start with README.md. Confirmed opacity change visually. Latest powershell.exe -NoProfile -ExecutionPolicy Bypass -File RFMeshSimulator/build.ps1 Both -Full built both MFC executables and passed both full suites. 1000 trials took 15.877 s Debug and 2.73053 s Release with identical simulated totals.
+- No known blocking bugs or missing dependencies. Extreme parameter combinations, extended resource use and high-DPI layouts remain manual checks in TEST_REPORT.md. Four original unnamed rectangles resolved as recorded above. Original app unchanged. No push or merge.
+- Next for a demo open RFMeshSimulator/RFMeshSimulator.sln, Release x64, Ctrl+F5. Pause then reset with defaults before running 1000 dynamic trials for the published t=0 comparison. No implementation work pending.

@@ -25,6 +25,7 @@ struct Display {
     int source=0,target=20,hover=-1;
     bool links=false,planned=true,actual=true;
     bool heat=false;
+    BYTE opacity=128;
     std::unique_ptr<Gdiplus::Bitmap> overlay;
     int64_t sampled=0;
     void updateCoverage(const rf::Simulation& sim);
