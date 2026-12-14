@@ -53,9 +53,11 @@ best[source] = 1
 Pop largest bottleneck
 candidate = min(best[u], p(u,v))
 If v is undiscovered or candidate > best[v], update best[v]
+At the target, retain the maximum bottleneck p*
+For a multi-hop optimum, minimize hops using only allowed links with p ≥ p*
 ```
 
-Appending an edge cannot increase a bottleneck. Once the strongest frontier label is selected, a later weaker prefix cannot improve it. The score is the weakest p on the path. Equal scores at a vertex favour shorter prefixes. This local tie rule does not guarantee a globally minimum hop count among every equivalent bottleneck route.
+Appending an edge cannot increase a bottleneck. Once the strongest frontier label is selected, a later weaker prefix cannot improve it. The score is the weakest p on the path. A prefix with a better bottleneck can have more hops. Consider a direct 0.8 link to a relay versus two 0.9 links to that same relay. If its only outgoing link to the destination has p = 0.7, both routes achieve 0.7. Keeping only the stronger prefix would waste one hop and could exhaust TTL. The second pass uses a min-heap ordered by hop count and ID, restricted to eligible edges at or above the optimum. Every remaining source-to-target path has optimal width, so the first discovery of each vertex at unit cost gives its fewest hops. Both passes respect directed bans and contribute to CPU, expansion and edge counts.
 
 For example, four independent 0.9 links have bottleneck 0.9 and first-attempt path probability 0.9⁴ = 0.6561. A single 0.8 link has a weaker bottleneck and a larger first-attempt path probability. Even a strong route can run out of TTL.
 
@@ -75,13 +77,13 @@ Removing the outgoing link from node 5 tests the retained Greedy frontier. Exclu
 
 Let V count nodes, E viable directed edges, B buildings and K current bans. Geometry and shadow updates cost O(V²B) per rebuild with O(V²) persistent pair storage and O(V+E) adjacency storage. The 48² coverage cells cost O(48²VB) in the worst case. Reading the next edge scans one outgoing list.
 
-The search arrays cost O(V). Each expanded vertex scans its outgoing edges once. With lazy priority-queue updates there are at most O(E+1) entries for Dijkstra and Widest and O(V) for Greedy. Dijkstra and Widest use O(V + E log(E+2) + E log(K+2)) time and O(V+E) auxiliary space. Greedy uses O(V log(V+1) + E log(K+2)) time and O(V) auxiliary space. The ban lookup term comes from std::map. Reconstruction costs O(V). These bounds describe one plan. A packet may make many plans.
+The search arrays cost O(V). Each expanded vertex scans its outgoing edges once. With lazy priority-queue updates there are at most O(E+1) entries for Dijkstra and Widest and O(V) for Greedy. Dijkstra and Widest use O(V + E log(E+2) + E log(K+2)) time and O(V+E) auxiliary space. Greedy uses O(V log(V+1) + E log(K+2)) time and O(V) auxiliary space. The ban lookup term comes from std::map. Reconstruction costs O(V). The secondary Widest pass visits each reached vertex once and uses O(V log(V+1) + E log(K+2)) additional time and O(V) auxiliary space, within the same overall bound. These bounds describe one plan. A packet may make many plans.
 
 ## Fairness and charts
 
 Layout, mobility and shadowing use separate seeded generators. Each trial derives its own seed by adding a fixed odd 32-bit increment times the one-based trial index. Endpoint randomization has its own stream. The three copies share one environmental timeline. A deterministic 64-bit mixing function turns the trial seed, directed link and virtual attempt-start millisecond into a uniform draw. Positive durations give retries distinct times. Equivalent simultaneous attempts get identical draws. Changing algorithm iteration order cannot consume another packet's randomness.
 
-A baseline keeps the snapshot graph and succeeds on every viable attempt. Repetition of an unchanged baseline gives the same outcome. Static stochastic trials freeze movement. Dynamic stochastic trials move. Both stochastic modes draw an independent initial Gaussian field per trial and update it over time. With random layouts enabled the baseline also draws a new layout and then freezes it. Comparisons are paired within trials. Wilson intervals describe individual success proportions under a sampling assumption. Repeating one deterministic case does not create independent evidence.
+A baseline recalculates links at the snapshot positions using the existing shadow values, then freezes the graph and succeeds on every viable attempt. Repetition of an unchanged baseline gives the same outcome. Static stochastic trials freeze movement. Dynamic stochastic trials move. Both stochastic modes draw an independent initial Gaussian field per trial and update it over time. Every trial starts at its own zero millisecond, so starting a randomized layout later in the live session leaves the generator sequence and graph refresh schedule unchanged. With random layouts enabled the baseline also draws a new layout and then freezes it. Comparisons are paired within trials. Wilson intervals describe individual success proportions under a sampling assumption. Repeating one deterministic case does not create independent evidence.
 
 The latency bars use successful samples only. Read them beside delivery percentages and counts to avoid rewarding an algorithm that quickly delivers only easy packets. Standard deviation uses the population divisor for observed successes, median averages the middle pair, and p95 uses nearest rank. Other means include every trial. Outright wins divide by all trials. Equal earliest successes share a tied finish. No successful delivery means all failed.
 
