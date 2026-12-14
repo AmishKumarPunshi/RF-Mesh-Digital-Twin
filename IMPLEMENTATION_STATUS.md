@@ -61,3 +61,8 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Keep packet trajectories fixed and bound map work per UI tick
 - Recorded actual world positions for successful hops and failure flashes. Parallel trails use perpendicular offsets. Heatmap builds coherent slices even while paused. Limited timer catch-up work without skipping virtual events, ignored irrelevant focus notifications, refreshed hover hit tests and reset endpoint stream with seed. Fixed overlapping chart ticks and live counter spacing. Declared Windows 10 target.
 - Release x64 -Full passed, fingerprint unchanged. Next verify interactions and committed tree in a fresh local clone (Debug and Release -Full), repeat sanitizer check and finalize docs.
+
+## Keep dense RF links behind labels and scale their opacity by edge count
+- Tested 150-pager Release with invalid and valid settings, heatmap, maximize, tower destination, live race and cancellation preserving the paused 1733 ms snapshot. Inspected all three charts after 25 trials. Confirmed window closure during a second worker run. Initial local clone at 9679b1b passed both full builds with only MSB8029 due to Temp output.
+- Reduced dense-link overdraw, reused three pens and painted labels over the graph. Working tree Debug and Release Both -Full passed with fingerprint 2999057a465ea62c. Rebuilt and rechecked final core under MSVC AddressSanitizer with no reported errors. Debug retest at 150 nodes verified map readability, clear race, reset and reproducible Random pair (120 to 64).
+- Next bring the isolated clone to this source revision for a clean final rebuild, update all documentation and check Git status.

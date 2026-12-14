@@ -90,21 +90,29 @@ void Display::campus(Graphics& g,const rf::Simulation& s,Map m) const {
         g.DrawLine(&grid,m.X(i),m.y,m.X(i),m.y+m.size);
         g.DrawLine(&grid,m.x,m.Y(i),m.x+m.size,m.Y(i));
     }
+    auto pos=[&](int id){ return m.pixel(s.world.nodes[id].pos); };
+    if (links) {
+        // Reuse three pens. Dense snapshots can contain over 20,000
+        // directions, so lower the opacity as more lines share each pixel.
+        size_t directions=0;
+        for (auto& list : s.radio.graph) directions+=list.size();
+        BYTE alpha=BYTE(std::clamp(56000./std::max(1.,double(directions)),8.,72.));
+        auto tint=[&](double p) {
+            auto col=reliability(p);
+            return Color(alpha,col.GetR(),col.GetG(),col.GetB());
+        };
+        Pen weak(tint(.1)), medium(tint(.6)), strong(tint(.9));
+        for (auto& list : s.radio.graph) for (auto& e : list) {
+            auto a=pos(e.from), b=pos(e.to);
+            // Each half is coloured from its transmitter to the midpoint.
+            g.DrawLine(e.p>=.8?&strong:e.p>=.4?&medium:&weak,a,mix(a,b,.5f));
+        }
+    }
     for (auto& b : rf::campus) {
         Rect box(m.X(b.left),m.Y(b.high),m.X(b.right)-m.X(b.left),m.Y(b.low)-m.Y(b.high));
         g.FillRectangle(&grey,box);
         g.DrawRectangle(&outline,box);
         text(g,box.X+box.Width/2,box.GetBottom(),b.name,12,ink,true,true);
-    }
-    auto pos=[&](int id){ return m.pixel(s.world.nodes[id].pos); };
-    if (links) {
-        for (auto& list : s.radio.graph) for (auto& e : list) {
-            auto a=pos(e.from), b=pos(e.to);
-            auto col=reliability(e.p);
-            Pen line(Color(84,col.GetR(),col.GetG(),col.GetB()));
-            // Each half is coloured from its transmitter to the midpoint.
-            g.DrawLine(&line,a,mix(a,b,.5f));
-        }
     }
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     for (auto& n : s.world.nodes) {
