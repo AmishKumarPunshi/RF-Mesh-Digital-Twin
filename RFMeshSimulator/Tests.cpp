@@ -1,4 +1,5 @@
 #include "Routing.h"
+#include "Simulation.h"
 #include "Radio.h"
 #include <iostream>
 #include <string>
@@ -87,8 +88,67 @@ void routingTests() {
     CHECK(search(Widest,g,nodes,0,6).path.size()==2);
 }
 
+void packetTests() {
+    Config c;
+    c.ttl=2;
+    c.refresh=5000;
+    c.blacklist=37;
+    Simulation s(c);
+    Graph& g=s.radio.graph;
+    g=Graph(g.size());
+    connect(g,0,1); connect(g,1,2); connect(g,2,3);
+    s.race(0,1);
+    s.advance(40);
+    auto& p=s.packets[0];
+    CHECK(p.state==State::Delivered && p.age==40 && p.ttl==1);
+    s.race(0,2);
+    s.advance(100);
+    CHECK(p.state==State::Delivered && p.ttl==0 && p.times==std::vector<int>({0,40,80}));
+    s.race(0,3);
+    s.advance(80);
+    CHECK(p.state==State::Exhausted && p.current==2);
+    s.race(0,2);
+    g[1].clear();
+    s.advance(40);
+    CHECK(p.state==State::Waiting && p.replans()==1 && p.ttl==1);
+    connect(g,1,2,1e-12);
+    s.race(0,2);
+    s.advance(140);
+    CHECK(p.current==1 && p.failures==1 && p.ttl==1 && p.state==State::Retrying);
+    s.advance(100);
+    CHECK(p.bans.size()==1 && p.retransmissions==1 && p.state==State::Waiting);
+    CHECK(p.id!=s.packets[1].id && p.replans()==1);
+    s.packets[1].bans.clear();
+    CHECK(!p.bans.empty());
+    g[1][0].p=1;
+    s.advance(37);
+    CHECK(p.bans.empty() && p.attempts==4);
+    s.advance(40);
+    CHECK(p.state==State::Delivered && p.times.back()==317 && p.retransmissions==2);
+    s.config.lifetime=15;
+    s.race(0,1);
+    s.advance(100);
+    CHECK(p.state==State::Expired && p.age==15 && p.current==0);
+    s.race(0,0);
+    CHECK(p.state==State::Delivered && !p.hops());
+    s.race(1,0);
+    s.cancel();
+    CHECK(!s.racing() && p.state==State::Cancelled);
+    Simulation a,b;
+    a.race(0,20); b.race(0,20);
+    std::reverse(b.packets.begin(),b.packets.end());
+    a.advance(517);
+    for (int i=0;i<47;++i) b.advance(11);
+    CHECK(a.world.nodes[0].pos.x==b.world.nodes[0].pos.x);
+    for (int i=0;i<3;++i) {
+        auto& left=a.packets[i]; auto& right=b.packets[2-i];
+        CHECK(left.times==right.times && left.visited==right.visited && left.failures==right.failures);
+    }
+}
+
 int main(int argc,char**) try {
     radioTests();
+    packetTests();
     routingTests();
     std::cout<<"PASS ("<<(argc>1?"full":"quick")<<")\n";
     return 0;

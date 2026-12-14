@@ -20,3 +20,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Implement and distinguish the three heap-based routing searches
 - M3 complete. Expected delay, geographical frontier and max-min searches share reconstruction and instrumented counters. Fixture gives 0-2-6, 0-5-6 and 0-1-3-6. Debug x64 build and quick suite passed.
 - No known issues. Next M4 implement virtual events, independent packet state and retry tests, then UI, heatmap, benchmarks and documentation.
+
+## Run independent packet races on a deterministic virtual clock
+- M4 complete. Timed completions, failure flashes, retries, directed bans, waiting, deadlines, TTL and same-link/time sampling. Mobility every 10 ms. Debug x64 app and quick tests passed including reversed algorithm order and partitioned clock steps.
+- No known simulation failures. Next connect MFC to Simulation for selection, animation, settings and live counters. Then coverage, benchmark, analytics and delivery.

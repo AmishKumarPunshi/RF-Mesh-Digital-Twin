@@ -36,10 +36,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Campus.cpp" />
+    <ClCompile Include="Simulation.cpp" />
     <ClCompile Include="Routing.cpp" />
     <ClCompile Include="Radio.cpp" />
     <ClCompile Include="Tests.cpp" />
     <ClInclude Include="Campus.h" />
+    <ClInclude Include="Simulation.h" />
     <ClInclude Include="Routing.h" />
     <ClInclude Include="Radio.h" />
   </ItemGroup>
