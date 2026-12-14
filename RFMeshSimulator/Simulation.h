@@ -5,6 +5,10 @@ namespace rf {
 enum Mode { Baseline, Static, Dynamic };
 enum class State { Idle, Planning, Sending, Retrying, Waiting, Delivered, Exhausted, Expired, Cancelled };
 struct Packet {
+    struct Segment { Point from,to; };
+    Point launched{};
+    Segment lastFailure{};
+    std::vector<Segment> travelled;
     Algorithm algorithm=Dijkstra;
     State state=State::Idle;
     int64_t id=0;

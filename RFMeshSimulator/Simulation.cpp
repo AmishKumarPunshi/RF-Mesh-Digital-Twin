@@ -23,11 +23,13 @@ void Packet::event(const Config& c, const Campus& world, const Graph& g,
             consecutive=0;
             visited.push_back(current);
             times.push_back(age);
+            travelled.push_back({launched,world.nodes[current].pos});
             plan.erase(plan.begin());
         } else {
             flash=age;
             failedFrom=current;
             failedTo=next;
+            lastFailure={launched,world.nodes[next].pos};
             ++failures;
             if (++consecutive>=c.retries) {
                 bans[{current,next}]=age+c.blacklist;
@@ -67,6 +69,7 @@ void Packet::event(const Config& c, const Campus& world, const Graph& g,
     if (failures && failedFrom==current && flash>=times.back()) ++retransmissions;
     ++attempts;
     sent=age;
+    launched=world.nodes[current].pos;
     success=perfect || sample(c.seed,current,edge.to,now)<edge.p;
     due=age+(success ? c.success : c.timeout);
 }

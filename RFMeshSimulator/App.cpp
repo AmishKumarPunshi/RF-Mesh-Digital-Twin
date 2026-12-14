@@ -3,6 +3,7 @@
 #include "Analysis.h"
 #include <future>
 #include <algorithm>
+#include <chrono>
 #pragma comment(lib,"gdiplus.lib")
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 using namespace Gdiplus;
@@ -16,7 +17,7 @@ public:
     Main() : CDialog(100) {}
     rf::Simulation sim;
     ui::Display view;
-    std::mt19937 endpoints{71};
+    std::mt19937 endpoints{sim.config.seed ^ 0xbac12545};
     bool paused=false, modal=false;
     int selecting=0;
     CButton buttons[Rate-Source];
@@ -178,8 +179,19 @@ public:
         if (view.target>=count || view.source==view.target) view.target=(view.source+1)%count;
         view.hover=-1;
     }
+    void resetCampus() {
+        sim=rf::Simulation(sim.config);
+        endpoints.seed(sim.config.seed ^ 0xbac12545);
+        remainder=0;
+        validatePair();
+    }
     BOOL OnCommand(WPARAM w,LPARAM l) override {
         int id=LOWORD(w);
+        // Focus and dropdown notifications must not perform an action or
+        // re-enter sync() when the worker disables a focused control.
+        if (id==Rate || id==Opacity) {
+            if (HIWORD(w)!=CBN_SELCHANGE) return TRUE;
+        } else if (HIWORD(w)!=BN_CLICKED) return CDialog::OnCommand(w,l);
         if (id==StopID) { progress.stop=true; sync(); return TRUE; }
         if (id==RunID && !worker.valid()) { runBenchmark(); return TRUE; }
         if (id==ResultsID) {
@@ -207,10 +219,10 @@ public:
         case Clear: clearRace(); break;
         case SettingsID:
             modal=true;
-            if (settings(this,c)) { sim=rf::Simulation(c); validatePair(); }
+            if (settings(this,c)) resetCampus();
             modal=false;
             break;
-        case Reset: sim=rf::Simulation(c); validatePair(); break;
+        case Reset: resetCampus(); break;
         case Freeze: c.frozen=!c.frozen; break;
         case Towers:
             clearRace();
@@ -223,20 +235,14 @@ public:
         case Actual: view.actual=!view.actual; break;
         case Heat: view.heat=!view.heat; break;
         case Opacity:
-            if (HIWORD(w)!=CBN_SELCHANGE) return TRUE;
             view.opacity=BYTE(64*(1+opacity.GetCurSel()));
-            view.overlay.reset();
+            view.resetCoverage();
             break;
         }
-        if (id==Towers || id==Reset || id==SettingsID || id==Heat || id==Freeze) view.overlay.reset();
-        view.updateCoverage(sim);
+        if (id==Towers || id==Reset || id==SettingsID || id==Heat || id==Freeze) view.resetCoverage();
         last=GetTickCount64();
         sync();
         return TRUE;
-    }
-    afx_msg void OnMouseMove(UINT,CPoint pt) {
-        int hover=view.pick(sim,map,pt);
-        if (hover!=view.hover) { view.hover=hover; Invalidate(FALSE); }
     }
     afx_msg void OnLButtonDown(UINT,CPoint pt) {
         int id=view.pick(sim,map,pt);
@@ -250,20 +256,41 @@ public:
         selecting=0;
         sync();
     }
-    afx_msg void OnTimer(UINT_PTR) {
+    afx_msg void OnTimer(UINT_PTR timer) {
+        if (timer!=1) { CDialog::OnTimer(timer); return; }
         auto now=GetTickCount64();
         int delta=int(std::min<ULONGLONG>(now-last,150));
         last=now;
         if (worker.valid()) { pollBenchmark(); return; }
-        if (paused || modal) return;
-        const double speed[]={.05,.1,.5,1,4};
-        remainder+=delta*speed[std::max(0,rate.GetCurSel())];
-        bool active=sim.racing();
-        sim.advance(int(remainder));
-        if (!IsIconic()) view.updateCoverage(sim);
-        remainder-=int(remainder);
-        if (active && !sim.racing()) { history=sim.packets; sync(); }
-        if (!IsIconic()) Invalidate(FALSE);
+        if (modal) return;
+        if (!paused) {
+            const double speed[]={.05,.1,.5,1,4};
+            remainder+=delta*speed[std::max(0,rate.GetCurSel())];
+            bool active=sim.racing();
+            // A slow graph rebuild must not cause a bigger catch-up burst
+            // on every tick. Slow playback under load, never skip events.
+            auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(12);
+            while (remainder>=1) {
+                int step=std::min({int(remainder),10,sim.untilRefresh});
+                sim.advance(step);
+                remainder-=step;
+                if (std::chrono::steady_clock::now()>=deadline) {
+                    remainder-=int(remainder);
+                    break;
+                }
+            }
+            if (active && !sim.racing()) { history=sim.packets; sync(); }
+        }
+        if (IsIconic()) return;
+        CPoint pt;
+        int hover=-1;
+        if (::GetCursorPos(&pt) && ::WindowFromPoint(pt)==m_hWnd) {
+            ScreenToClient(&pt);
+            hover=view.pick(sim,map,pt);
+        }
+        bool refreshed=view.updateCoverage(sim);
+        if (!paused || refreshed || hover!=view.hover) Invalidate(FALSE);
+        view.hover=hover;
     }
     afx_msg BOOL OnEraseBkgnd(CDC*) { return TRUE; }
     void draw(Graphics& g) {
@@ -319,7 +346,6 @@ public:
 BEGIN_MESSAGE_MAP(Main,CDialog)
     ON_WM_SIZE()
     ON_WM_GETMINMAXINFO()
-    ON_WM_MOUSEMOVE()
     ON_WM_LBUTTONDOWN()
     ON_WM_TIMER()
     ON_WM_PAINT()

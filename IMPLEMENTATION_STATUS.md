@@ -57,3 +57,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Cross-check directed paths, RF states and trial statistics and preserve settings precision
 - Checked 1,500 endpoint cases against simple-path enumeration, 50,625 clipping directions, signal and shadow edge cases, heatmap equivalence, CSV and Wilson calculations. Randomized summaries no longer report a fixed pair. Precision preserved on settings and CSV round trips.
 - Debug -Full and separate MSVC AddressSanitizer x64 Release CoreTests --full passed with fingerprint 2999057a465ea62c, also seen in previous Release. ASan flags verified for all six translation units. No whole-GUI leak claim. Next fix UI timing, trails and labels, test app, validate fresh checkout and update documentation.
+
+## Keep packet trajectories fixed and bound map work per UI tick
+- Recorded actual world positions for successful hops and failure flashes. Parallel trails use perpendicular offsets. Heatmap builds coherent slices even while paused. Limited timer catch-up work without skipping virtual events, ignored irrelevant focus notifications, refreshed hover hit tests and reset endpoint stream with seed. Fixed overlapping chart ticks and live counter spacing. Declared Windows 10 target.
+- Release x64 -Full passed, fingerprint unchanged. Next verify interactions and committed tree in a fresh local clone (Debug and Release -Full), repeat sanitizer check and finalize docs.

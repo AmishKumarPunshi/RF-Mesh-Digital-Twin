@@ -136,8 +136,14 @@ void packetTests() {
     CHECK(p.state==State::Delivered && p.age==40);
     s.config.lifetime=c.lifetime;
     s.race(0,2);
+    auto origin=s.world.nodes[0].pos;
+    s.advance(40);
+    auto transit=s.world.nodes[1].pos;
     s.advance(100);
     CHECK(p.state==State::Delivered && p.ttl==0 && p.times==std::vector<int>({0,40,80}));
+    CHECK(p.travelled.size()==2 && distance(origin,p.travelled[0].from)==0);
+    CHECK(distance(transit,p.travelled[0].to)==0 && distance(transit,p.travelled[1].from)==0);
+    CHECK(distance(transit,s.world.nodes[1].pos)>0);
     s.race(0,3);
     s.advance(80);
     CHECK(p.state==State::Exhausted && p.current==2);
@@ -149,6 +155,7 @@ void packetTests() {
     s.race(0,2);
     s.advance(140);
     CHECK(p.current==1 && p.failures==1 && p.ttl==1 && p.state==State::Retrying);
+    CHECK(p.travelled.size()==1 && distance(p.lastFailure.to,s.world.nodes[2].pos)==0);
     s.advance(100);
     CHECK(p.bans.size()==1 && p.retransmissions==1 && p.state==State::Waiting);
     CHECK(p.id!=s.packets[1].id && p.replans()==1);

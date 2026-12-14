@@ -48,7 +48,7 @@ public:
     }
     void bars(Graphics& g,int x,bool rates) {
         text(g,x,58,rates?L"Delivery success (%)":L"Mean successful latency (ms)",15,ink,true);
-        double limit=rates?100:1;
+        double limit=rates?100:4;
         if (!rates) for (auto& a : data.stats) limit=std::max(limit,a.mean*1.15);
         Pen grid(Color(204,215,228));
         for (int j=0;j<=4;++j) {
@@ -84,7 +84,7 @@ public:
         }
         text(g,18,332,L"Source "+to_wstring(race[0].source)+L"   →   "+to_wstring(race[0].target)+
             L"      Points include waiting and retry time.",12,muted);
-        int hops=1,limit=1;
+        int hops=1,limit=4;
         for (auto& p : race) {
             hops=std::max(hops,p.hops());
             limit=std::max(limit,p.times.back());
@@ -95,7 +95,8 @@ public:
             text(g,37,y-8,number(limit*j/4.,0),12,muted,false,true);
             g.DrawLine(&grid,68,y,536,y);
         }
-        for (int j=0;j<=hops;++j) if (j%((hops+11)/12)==0 || j==hops)
+        int tick=(hops+11)/12;
+        for (int j=0;j<=hops;++j) if (j==hops || (j%tick==0 && hops-j>=tick))
             text(g,68+j*468/hops,515,to_wstring(j),12,muted,false,true);
         text(g,300,535,L"Successful hop index",13,ink,true,true);
         for (int i=0;i<3;++i) {

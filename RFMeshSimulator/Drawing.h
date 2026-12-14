@@ -4,6 +4,7 @@
 #include "Simulation.h"
 #include <string>
 #include <memory>
+#include <optional>
 
 namespace ui {
 using Gdiplus::Color;
@@ -26,9 +27,12 @@ struct Display {
     bool links=false,planned=true,actual=true;
     bool heat=false;
     BYTE opacity=128;
-    std::unique_ptr<Gdiplus::Bitmap> overlay;
+    std::unique_ptr<Gdiplus::Bitmap> overlay,pending;
+    std::optional<rf::Campus> snapshot;
+    int nextRow=0;
     int64_t sampled=0;
-    void updateCoverage(const rf::Simulation& sim);
+    void resetCoverage();
+    bool updateCoverage(const rf::Simulation& sim);
     int pick(const rf::Simulation& s,Map m,CPoint mouse) const;
     void campus(Graphics& g,const rf::Simulation& s,Map m) const;
     void stats(Graphics& g,const rf::Simulation& s,int x) const;
