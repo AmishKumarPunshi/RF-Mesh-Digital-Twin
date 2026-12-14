@@ -32,3 +32,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Cache best outgoing pager coverage on a 48 by 48 grid
 - M6 complete. Zero shadowing and same geometry as links. Cached GDI+ bitmap refreshed after 500 simulated ms or configuration changes. Release x64 build/quick suite passed, grid 8.87 ms, tower exclusion verified.
 - No known blockers. Next M7 implement benchmark worker, statistics, charts and CSV, then M8 verification and documentation.
+
+## Add reproducible trials, race statistics and CSV serialization
+- M7 core complete. Snapshot copies, independent stochastic fields, three modes, cancellation, Wilson intervals, raw/summary CSV. Release -Full passed all suites including repeatability and cancellation. Seed 2026, 0 to 20, 1000 dynamic trials at t=0 in 2.6473 s. Deliveries 1000/1000/998, means 134.48/231.56/200.581 ms, wins 304/235/89, 372 tied races.
+- No known test failures. Next wire asynchronous worker and controls, draw real charts/table, use native save dialogs, then M8.

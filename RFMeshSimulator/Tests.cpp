@@ -1,5 +1,6 @@
 #include "Routing.h"
 #include "Simulation.h"
+#include "Benchmark.h"
 #include "Radio.h"
 #include <iostream>
 #include <string>
@@ -156,8 +157,87 @@ void packetTests() {
     }
 }
 
+#include <sstream>
+#include <future>
+void benchmarkTests(bool full) {
+    Simulation live;
+    live.advance(35);
+    auto at=live.world.nodes[2].pos;
+    Progress progress;
+    Experiment options;
+    options.trials=1;
+    options.mode=Baseline;
+    auto first=benchmark(live,options,progress);
+    CHECK(first.trials.size()==1 && progress.completed==1);
+    for (auto& row : first.trials.front().rows) CHECK(!row.failed);
+    options.trials=7;
+    options.randomPair=options.randomLayout=true;
+    for (auto mode : {Static,Dynamic}) {
+        options.mode=mode;
+        auto left=benchmark(live,options,progress);
+        auto right=benchmark(live,options,progress);
+        CHECK(left.trials.size()==7 && right.trials.size()==7);
+        for (int j=0;j<7;++j) {
+            auto& l=left.trials[j]; auto& r=right.trials[j];
+            CHECK(l.first==r.first && l.seed==r.seed && l.source==r.source && l.target==r.target);
+            for (int i=0;i<3;++i) {
+                auto& a=l.rows[i]; auto& b=r.rows[i];
+                CHECK(a.ms==b.ms && a.hops==b.hops && a.state==b.state && a.rtx==b.rtx && a.replans==b.replans);
+            }
+        }
+    }
+    Results results;
+    Trial t{};
+    for (auto& row : t.rows) { row.state=State::Expired; row.ms=10000; }
+    t.rank(); results.trials.push_back(t);
+    t.rows[0].state=t.rows[1].state=State::Delivered;
+    t.rows[0].ms=t.rows[1].ms=40;
+    t.rank(); results.trials.push_back(t);
+    t.rows[0].ms=80; t.rows[1].state=State::Exhausted;
+    t.rank(); results.trials.push_back(t);
+    results.summarize();
+    auto& a=results.stats[0];
+    CHECK(results.allFailed==1 && results.tied==1 && a.ties==1 && a.wins==1);
+    CHECK(near(a.rate,200./3) && near(a.winRate,100./3) && a.mean==60 && a.sd==20);
+    CHECK(a.median==60 && a.p95==80 && a.low<a.rate && a.high>a.rate);
+    CHECK(results.stats[2].rate==0 && results.stats[2].expired==3);
+    for (bool raw : {true,false}) {
+        std::stringstream data;
+        results.csv(data,raw);
+        std::string line;
+        int fields=0,rows=0;
+        while (std::getline(data,line)) {
+            int commas=int(std::count(line.begin(),line.end(),','));
+            if (!rows++) fields=commas;
+            CHECK(fields==commas && line.find("nan")==std::string::npos);
+        }
+        CHECK(rows==(raw?10:4));
+    }
+    Progress cancel;
+    auto task=std::async(std::launch::async,[&]{return benchmark(live,{},cancel);});
+    while (!cancel.completed) std::this_thread::yield();
+    cancel.stop=true;
+    CHECK(task.get().trials.size()<1000);
+    CHECK(live.now==35 && live.world.nodes[2].pos.x==at.x && !live.racing());
+    if (full) {
+        auto start=std::chrono::steady_clock::now();
+        Simulation initial;
+        auto run=benchmark(initial,{},progress);
+        CHECK(progress.completed==1000 && run.trials.size()==1000);
+        int total=run.tied+run.allFailed;
+        for (auto& row : run.stats) {
+            total+=row.wins;
+            CHECK(row.delivered+row.exhausted+row.expired==1000);
+            std::cout<<"success "<<row.delivered<<" avg ms "<<row.mean<<" outright "<<row.wins<<" tied first "<<row.ties<<" avg hops "<<row.hops<<"\n";
+        }
+        CHECK(total==1000);
+        std::cout<<"1000 dynamic trials in "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<<" s. Tied "<<run.tied<<", all failed "<<run.allFailed<<"\n";
+    }
+}
+
 int main(int argc,char**) try {
     radioTests();
+    benchmarkTests(argc>1);
     packetTests();
     routingTests();
     std::cout<<"PASS ("<<(argc>1?"full":"quick")<<")\n";

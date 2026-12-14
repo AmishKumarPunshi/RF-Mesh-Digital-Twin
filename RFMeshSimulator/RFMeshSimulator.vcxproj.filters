@@ -2,6 +2,7 @@
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="Campus.cpp" />
+    <ClCompile Include="Benchmark.cpp" />
     <ClCompile Include="Drawing.cpp" />
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="Simulation.cpp" />
@@ -9,6 +10,7 @@
     <ClCompile Include="Radio.cpp" />
     <ClCompile Include="App.cpp" />
     <ClInclude Include="Campus.h" />
+    <ClInclude Include="Benchmark.h" />
     <ClInclude Include="Drawing.h" />
     <ClInclude Include="Settings.h" />
     <ClInclude Include="Simulation.h" />
