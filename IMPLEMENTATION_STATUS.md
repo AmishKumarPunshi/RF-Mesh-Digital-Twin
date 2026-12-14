@@ -36,3 +36,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Add reproducible trials, race statistics and CSV serialization
 - M7 core complete. Snapshot copies, independent stochastic fields, three modes, cancellation, Wilson intervals, raw/summary CSV. Release -Full passed all suites including repeatability and cancellation. Seed 2026, 0 to 20, 1000 dynamic trials at t=0 in 2.6473 s. Deliveries 1000/1000/998, means 134.48/231.56/200.581 ms, wins 304/235/89, 372 tied races.
 - No known test failures. Next wire asynchronous worker and controls, draw real charts/table, use native save dialogs, then M8.
+
+## Expose background experiments, three native charts and CSV save dialogs
+- M7 implemented with async copy, atomic progress and stop, UI polling, persistent prior results, live history, two native CSV saves. Release -Full reproduced all trial totals in 2.421 s. Rebuilt quick after resolving compiler warnings.
+- Next M8 test completed interface in Release, fix issues, rebuild Debug and Release and write all six documents. No open build failures.

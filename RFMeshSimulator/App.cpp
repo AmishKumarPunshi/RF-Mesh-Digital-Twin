@@ -1,5 +1,7 @@
 #include "Drawing.h"
 #include "Settings.h"
+#include "Analysis.h"
+#include <future>
 #include <algorithm>
 #pragma comment(lib,"gdiplus.lib")
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
@@ -8,6 +10,7 @@ using ui::text;
 
 enum Control { Source=300, Target, Random, Race, Pause, Clear, Reset, SettingsID,
                Freeze, Towers, Links, Planned, Actual, Heat, Rate, Last };
+enum BenchControl { ModeID=400, CountID, PairID, LayoutID, RunID, StopID, ResultsID };
 class Main : public CDialog {
 public:
     Main() : CDialog(100) {}
@@ -18,6 +21,19 @@ public:
     int selecting=0;
     CButton buttons[Rate-Source];
     CComboBox rate;
+    CComboBox modes;
+    CEdit trialCount;
+    CButton benchButtons[5];
+    rf::Progress progress;
+    std::future<rf::Results> worker;
+    rf::Results results;
+    std::array<rf::Packet,3> history;
+    int requested=0;
+    bool cancelled=false;
+    ~Main() override {
+        progress.stop=true;
+        if (worker.valid()) worker.wait();
+    }
     ULONGLONG last=0;
     double remainder=0;
     int panel=0;
@@ -35,10 +51,22 @@ public:
         for (int i=0;i<8;++i) place(Source+i,(i%4)*116,60+34*(i/4),110);
         for (int i=0;i<6;++i) place(Freeze+i,(i%3)*155,144+30*(i/3),150);
         place(Rate,146,212,144,160);
+        place(ModeID,0,493,203,140);
+        place(CountID,277,493,90,24);
+        place(PairID,0,523,180);
+        place(LayoutID,198,523,231);
+        place(RunID,0,557,145);
+        place(StopID,154,557,107);
+        place(ResultsID,270,557,188);
         Invalidate(FALSE);
     }
     void sync() {
-        bool busy=sim.racing();
+        bool running=worker.valid();
+        bool busy=sim.racing() || running;
+        for (int id=Source;id<Last;++id) GetDlgItem(id)->EnableWindow(!running);
+        for (int id=ModeID;id<=RunID;++id) GetDlgItem(id)->EnableWindow(!busy);
+        GetDlgItem(StopID)->EnableWindow(running && !progress.stop);
+        GetDlgItem(ResultsID)->EnableWindow(!busy && (!results.trials.empty() || !history[0].times.empty()));
         for (int id : {Source,Target,Random,Race,Reset,SettingsID,Freeze,Towers})
             button(id).EnableWindow(!busy);
         button(Pause).SetWindowText(paused?L"Resume":L"Pause");
@@ -60,7 +88,21 @@ public:
                 (id>=Freeze?BS_AUTOCHECKBOX:BS_PUSHBUTTON),CRect(),this,id);
             button(id).SetFont(GetFont());
         }
-        rate.Create(WS_CHILD|WS_VISIBLE|WS_TABSTOP|CBS_DROPDOWNLIST,CRect(),this,Rate);
+        DWORD style=WS_CHILD|WS_VISIBLE|WS_TABSTOP;
+        modes.Create(style|CBS_DROPDOWNLIST,CRect(),this,ModeID);
+        for (auto label : {L"Deterministic baseline",L"Static stochastic",L"Dynamic stochastic"}) modes.AddString(label);
+        modes.SetCurSel(2);
+        modes.SetFont(GetFont());
+        trialCount.Create(style|ES_NUMBER|WS_BORDER|ES_AUTOHSCROLL,CRect(),this,CountID);
+        trialCount.SetFont(GetFont());
+        trialCount.SetWindowText(L"1000");
+        const wchar_t* labels[]={L"Random endpoints",L"Random initial positions",L"Run benchmark",L"Cancel",L"Results and CSV…"};
+        for (int id=PairID;id<=ResultsID;++id) {
+            auto& b=benchButtons[id-PairID];
+            b.Create(labels[id-PairID],style|(id<RunID?BS_AUTOCHECKBOX:BS_PUSHBUTTON),CRect(),this,id);
+            b.SetFont(GetFont());
+        }
+        rate.Create(style|CBS_DROPDOWNLIST,CRect(),this,Rate);
         rate.SetFont(GetFont());
         for (auto label : {L"0.05×  Slow",L"0.1×  Demo",L"0.5×",L"1×  Real time",L"4×  Fast"}) rate.AddString(label);
         rate.SetCurSel(1);
@@ -73,6 +115,44 @@ public:
         return TRUE;
     }
     void OnOK() override {}
+    void OnCancel() override {
+        progress.stop=true;
+        KillTimer(1);
+        CDialog::OnCancel();
+    }
+    void runBenchmark() {
+        double n;
+        modal=true;
+        bool valid=readNumber(*this,CountID,1,100000,true,n);
+        modal=false;
+        if (!valid) return;
+        selecting=0;
+        requested=int(n);
+        progress.completed=0;
+        progress.stop=false;
+        cancelled=false;
+        rf::Experiment options{requested,view.source,view.target,rf::Mode(modes.GetCurSel()),
+            benchButtons[0].GetCheck()!=0,benchButtons[1].GetCheck()!=0};
+        try {
+            worker=std::async(std::launch::async,rf::benchmark,sim,options,std::ref(progress));
+        } catch (const std::exception&) {
+            MessageBox(L"Could not start the worker thread.",L"Benchmark",MB_ICONERROR);
+        }
+        sync();
+    }
+    void pollBenchmark() {
+        if (worker.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+            try {
+                auto outcome=worker.get();
+                cancelled=progress.stop;
+                if (!cancelled) results=std::move(outcome);
+            } catch (const std::exception&) {
+                MessageBox(L"Experiment interrupted. Previous results retained.",L"Benchmark",MB_ICONERROR);
+            }
+            sync();
+        }
+        Invalidate(FALSE);
+    }
     afx_msg void OnGetMinMaxInfo(MINMAXINFO* info) {
         info->ptMinTrackSize={975,675};
     }
@@ -92,6 +172,15 @@ public:
     }
     BOOL OnCommand(WPARAM w,LPARAM l) override {
         int id=LOWORD(w);
+        if (id==StopID) { progress.stop=true; sync(); return TRUE; }
+        if (id==RunID && !worker.valid()) { runBenchmark(); return TRUE; }
+        if (id==ResultsID) {
+            modal=true;
+            showResults(this,results,history);
+            modal=false;
+            last=GetTickCount64();
+            return TRUE;
+        }
         if (id<Source || id>=Last) return CDialog::OnCommand(w,l);
         auto& c=sim.config;
         if (id!=Rate) selecting=0;
@@ -152,6 +241,7 @@ public:
         auto now=GetTickCount64();
         int delta=int(std::min<ULONGLONG>(now-last,150));
         last=now;
+        if (worker.valid()) { pollBenchmark(); return; }
         if (paused || modal) return;
         const double speed[]={.05,.1,.5,1,4};
         remainder+=delta*speed[std::max(0,rate.GetCurSel())];
@@ -159,7 +249,7 @@ public:
         sim.advance(int(remainder));
         if (!IsIconic()) view.updateCoverage(sim);
         remainder-=int(remainder);
-        if (active && !sim.racing()) sync();
+        if (active && !sim.racing()) { history=sim.packets; sync(); }
         if (!IsIconic()) Invalidate(FALSE);
     }
     afx_msg BOOL OnEraseBkgnd(CDC*) { return TRUE; }
@@ -170,13 +260,27 @@ public:
         g.FillRectangle(&white,panel-16,0,496,4000);
         text(g,map.x,10,L"RF Mesh   /   Campus",21,ui::ink,true);
         text(g,map.x,37,L"1 km × 1 km    •    100 m grid    •    "+std::to_wstring(sim.now)+L" ms"+(paused?L"    PAUSED":L""),13,ui::muted);
-        view.campus(g,sim,map);
+        if (worker.valid()) {
+            int done=progress.completed;
+            int width=map.size-52, x=map.x+26,y=map.y+map.size/2-52;
+            text(g,x,y,progress.stop?L"Cancelling…":L"Running benchmark",23,ui::ink,true);
+            SolidBrush track(Color(206,220,233)),fill(ui::colors[0]);
+            g.FillRectangle(&track,x,y+48,width,9);
+            g.FillRectangle(&fill,x,y+48,width*done/requested,9);
+            text(g,x,y+74,std::to_wstring(done)+L" / "+std::to_wstring(requested)+L" trials    •    "+
+                std::to_wstring(100*done/requested)+L"%    •    Campus paused",15);
+        } else view.campus(g,sim,map);
         text(g,panel,10,L"Source  "+std::to_wstring(view.source),17,Color(0,123,151),true);
         text(g,panel+151,10,L"Destination  "+std::to_wstring(view.target),17,Color(180,20,121),true);
         text(g,panel,35,selecting==Source?L"Click a source on the map.":selecting==Target?
             L"Click a destination on the map.":L"Hover over a pager or tower to inspect it.",13,ui::muted);
         text(g,panel,214,L"Animation speed",13,ui::ink,true);
         view.stats(g,sim,panel);
+        text(g,panel,466,L"Monte Carlo benchmark",17,ui::ink,true);
+        text(g,panel+216,495,L"Trials",13);
+        text(g,panel,595,cancelled?L"Cancelled. Previous results retained.":
+            !results.trials.empty()?std::to_wstring(results.trials.size())+L" trials complete. Open results to view charts or export.":
+            L"Uses the current pair and layout unless randomized.",12,ui::muted);
     }
     afx_msg void OnPaint() {
         CPaintDC screen(this);
