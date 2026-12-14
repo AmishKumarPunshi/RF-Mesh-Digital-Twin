@@ -1,3 +1,4 @@
+#include "Routing.h"
 #include "Radio.h"
 #include <iostream>
 #include <string>
@@ -54,8 +55,41 @@ void radioTests() {
     for (auto& n : w.nodes) CHECK(n.pos.x>=0 && n.pos.y>=0 && n.pos.x<=side && n.pos.y<=side);
 }
 
+void connect(Graph& g,int u,int v,double p=1) {
+    g[u].push_back({u,v,1,0,p,expected(p,{}),{}});
+}
+void routingTests() {
+    Campus w({});
+    auto& nodes=w.nodes;
+    Graph g(7);
+    for (int i=0;i<7;++i) nodes[i].pos={double(7-i),0};
+    connect(g,0,5,.1); connect(g,5,6,.1);
+    connect(g,0,2,.9); connect(g,2,6,.9);
+    connect(g,0,1,.99); connect(g,1,3,.99); connect(g,3,6,.99);
+    auto a=search(Dijkstra,g,nodes,0,6);
+    CHECK(a.path==std::vector<int>({0,2,6}) && near(a.score,2*expected(.9,{})));
+    auto b=search(Greedy,g,nodes,0,6);
+    CHECK(b.path==std::vector<int>({0,5,6}) && b.expanded==3 && b.examined==4);
+    auto d=search(Widest,g,nodes,0,6);
+    CHECK(d.path==std::vector<int>({0,1,3,6}) && d.score==.99);
+    CHECK(search(Dijkstra,g,nodes,0,6,{{{2,6},100}}).path==d.path);
+    for (auto algorithm : {Dijkstra,Greedy,Widest}) {
+        CHECK(!search(algorithm,g,nodes,6,0).found);
+        CHECK(!search(algorithm,g,nodes,0,4).found);
+        CHECK(search(algorithm,g,nodes,0,0).path==std::vector<int>({0}));
+        CHECK(search(algorithm,g,nodes,1,3).path==std::vector<int>({1,3}));
+    }
+    g[5].clear();
+    CHECK(search(Greedy,g,nodes,0,6).path==a.path);
+    connect(g,0,4,.9); connect(g,4,6,.9);
+    CHECK(search(Dijkstra,g,nodes,0,6).path==a.path);
+    connect(g,0,6,.99);
+    CHECK(search(Widest,g,nodes,0,6).path.size()==2);
+}
+
 int main(int argc,char**) try {
     radioTests();
+    routingTests();
     std::cout<<"PASS ("<<(argc>1?"full":"quick")<<")\n";
     return 0;
 } catch(const std::exception& error) {

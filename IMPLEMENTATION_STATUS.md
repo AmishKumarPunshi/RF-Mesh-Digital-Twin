@@ -16,3 +16,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Model RF attenuation, correlated shadowing and directed links
 - M2 completed. Open-interior slab clipping, reciprocal AR(1) states, stable sigmoid, directed edge lists. Default seed 2026 gives 1027/2756 links so scale and defaults retained.
 - Debug x64 build and CoreTests quick passed after including string. No known core defects. Next implement common routing interface and fixture with three distinct paths, then M4-M8.
+
+## Implement and distinguish the three heap-based routing searches
+- M3 complete. Expected delay, geographical frontier and max-min searches share reconstruction and instrumented counters. Fixture gives 0-2-6, 0-5-6 and 0-1-3-6. Debug x64 build and quick suite passed.
+- No known issues. Next M4 implement virtual events, independent packet state and retry tests, then UI, heatmap, benchmarks and documentation.
