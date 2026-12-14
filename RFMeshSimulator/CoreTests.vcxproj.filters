@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="Campus.cpp" />
+    <ClCompile Include="Radio.cpp" />
+    <ClCompile Include="Tests.cpp" />
+    <ClInclude Include="Campus.h" />
+    <ClInclude Include="Radio.h" />
+  </ItemGroup>
+</Project>

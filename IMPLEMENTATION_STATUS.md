@@ -12,3 +12,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 - M1 foundation complete. Resizable double-buffered GDI+ dialog, metre-space campus, stochastic headings and stationary relays. No original project dependency.
 - From repo root run powershell.exe -NoProfile -ExecutionPolicy Bypass -File RFMeshSimulator/build.ps1 Debug (Release or Both also supported). Debug x64 solution produced x64/Debug/RFMeshSimulator.exe. Sandbox denied MSBuild FileTracker, approved native build passed.
 - No known defects yet. GUI pending. Next add propagation, graph and CoreTests, then M3-M8.
+
+## Model RF attenuation, correlated shadowing and directed links
+- M2 completed. Open-interior slab clipping, reciprocal AR(1) states, stable sigmoid, directed edge lists. Default seed 2026 gives 1027/2756 links so scale and defaults retained.
+- Debug x64 build and CoreTests quick passed after including string. No known core defects. Next implement common routing interface and fixture with three distinct paths, then M4-M8.

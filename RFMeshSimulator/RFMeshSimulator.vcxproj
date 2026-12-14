@@ -36,8 +36,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Campus.cpp" />
+    <ClCompile Include="Radio.cpp" />
     <ClCompile Include="App.cpp" />
     <ClInclude Include="Campus.h" />
+    <ClInclude Include="Radio.h" />
     <ResourceCompile Include="App.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
