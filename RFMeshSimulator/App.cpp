@@ -7,7 +7,7 @@ using namespace Gdiplus;
 using ui::text;
 
 enum Control { Source=300, Target, Random, Race, Pause, Clear, Reset, SettingsID,
-               Freeze, Towers, Links, Planned, Actual, Rate, Last };
+               Freeze, Towers, Links, Planned, Actual, Heat, Rate, Last };
 class Main : public CDialog {
 public:
     Main() : CDialog(100) {}
@@ -33,7 +33,7 @@ public:
         int side=std::max(1,std::min(panel-53,r.Height()-128));
         map={(panel-16-side)/2,60+(r.Height()-128-side)/2,side};
         for (int i=0;i<8;++i) place(Source+i,(i%4)*116,60+34*(i/4),110);
-        for (int i=0;i<5;++i) place(Freeze+i,(i%3)*155,144+30*(i/3),150);
+        for (int i=0;i<6;++i) place(Freeze+i,(i%3)*155,144+30*(i/3),150);
         place(Rate,146,212,144,160);
         Invalidate(FALSE);
     }
@@ -47,13 +47,14 @@ public:
         button(Links).SetCheck(view.links);
         button(Planned).SetCheck(view.planned);
         button(Actual).SetCheck(view.actual);
+        button(Heat).SetCheck(view.heat);
         Invalidate(FALSE);
     }
     BOOL OnInitDialog() override {
         CDialog::OnInitDialog();
         const wchar_t* titles[]={L"Select source",L"Select dest.",L"Random pair",L"Start race",
             L"Pause",L"Clear race",L"Reset campus",L"Settings…",
-            L"Freeze motion",L"Relay towers",L"RF links",L"Planned routes",L"Travelled routes"};
+            L"Freeze motion",L"Relay towers",L"RF links",L"Planned routes",L"Travelled routes",L"Heatmap"};
         for (int id=Source;id<Rate;++id) {
             button(id).Create(titles[id-Source],WS_CHILD|WS_VISIBLE|WS_TABSTOP|
                 (id>=Freeze?BS_AUTOCHECKBOX:BS_PUSHBUTTON),CRect(),this,id);
@@ -123,7 +124,10 @@ public:
         case Links: view.links=!view.links; break;
         case Planned: view.planned=!view.planned; break;
         case Actual: view.actual=!view.actual; break;
+        case Heat: view.heat=!view.heat; break;
         }
+        if (id==Towers || id==Reset || id==SettingsID || id==Heat || id==Freeze) view.overlay.reset();
+        view.updateCoverage(sim);
         last=GetTickCount64();
         sync();
         return TRUE;
@@ -153,6 +157,7 @@ public:
         remainder+=delta*speed[std::max(0,rate.GetCurSel())];
         bool active=sim.racing();
         sim.advance(int(remainder));
+        if (!IsIconic()) view.updateCoverage(sim);
         remainder-=int(remainder);
         if (active && !sim.racing()) sync();
         if (!IsIconic()) Invalidate(FALSE);

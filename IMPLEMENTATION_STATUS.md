@@ -28,3 +28,7 @@ Work on feature/rf-mesh. Read PROJECT_SPEC.md for the complete requirements and 
 ## Connect MFC controls, settings, map and live race telemetry
 - M5 built Debug x64 and passed quick suite. Visually launched Debug, selected tower 51, raced to pager 20, observed Dijkstra/Greedy delivery at 40 ms and Widest TTL after 420 ms, pause/resume and close. Removed GDI+ colour warnings and rebuilt.
 - No known blockers. Next add cached coverage, then background trials, summary, charts and export, complete GUI checks and M8.
+
+## Cache best outgoing pager coverage on a 48 by 48 grid
+- M6 complete. Zero shadowing and same geometry as links. Cached GDI+ bitmap refreshed after 500 simulated ms or configuration changes. Release x64 build/quick suite passed, grid 8.87 ms, tower exclusion verified.
+- No known blockers. Next M7 implement benchmark worker, statistics, charts and CSV, then M8 verification and documentation.

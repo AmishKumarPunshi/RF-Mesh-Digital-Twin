@@ -36,6 +36,20 @@ double probability(double received, const Config& c) {
     return x>=0 ? 1/(1+z) : z/(1+z);
 }
 
+double coverage(Point location, const Campus& world, const Config& c) {
+    double strongest=-std::numeric_limits<double>::infinity();
+    for (auto& n : world.nodes) {
+        if (n.tower && !c.towers) continue;
+        const double power=c.pagerPower+c.pagerGain+n.gain;
+        // Reject candidates that cannot win even without buildings.
+        const double d=distance(location,n.pos);
+        const double freeLoss=c.loss0+10*c.exponent*std::log10(std::max(d,c.d0)/c.d0);
+        if (power-freeLoss>strongest)
+            strongest=std::max(strongest,power-propagation(location,n.pos,c).loss);
+    }
+    return probability(strongest,c);
+}
+
 const Edge* link(const Graph& graph, int from, int to) {
     for (auto& e : graph[from]) if (e.to==to) return &e;
     return nullptr;

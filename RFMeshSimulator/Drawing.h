@@ -3,6 +3,7 @@
 #include <gdiplus.h>
 #include "Simulation.h"
 #include <string>
+#include <memory>
 
 namespace ui {
 using Gdiplus::Color;
@@ -23,6 +24,10 @@ struct Map {
 struct Display {
     int source=0,target=20,hover=-1;
     bool links=false,planned=true,actual=true;
+    bool heat=false;
+    std::unique_ptr<Gdiplus::Bitmap> overlay;
+    int64_t sampled=0;
+    void updateCoverage(const rf::Simulation& sim);
     int pick(const rf::Simulation& s,Map m,CPoint mouse) const;
     void campus(Graphics& g,const rf::Simulation& s,Map m) const;
     void stats(Graphics& g,const rf::Simulation& s,int x) const;

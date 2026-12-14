@@ -10,6 +10,7 @@ struct PathLoss {
 };
 PathLoss propagation(Point a, Point b, const Config& c);
 double probability(double received, const Config& c);
+double coverage(Point location, const Campus& world, const Config& c);
 inline double expected(double p, const Config& c) {
     return c.success + (1-p)/p*c.timeout;
 }

@@ -3,6 +3,7 @@
 #include "Radio.h"
 #include <iostream>
 #include <string>
+#include <chrono>
 #include <stdexcept>
 using namespace rf;
 #define CHECK(x) do { if (!(x)) throw std::runtime_error("line " + std::to_string(__LINE__) + " " #x); } while(false)
@@ -40,7 +41,16 @@ void radioTests() {
     }
     std::cout<<"Initial directed links: "<<count<<" of 2756\n";
     CHECK(count>50 && count<2756);
+    auto start=std::chrono::steady_clock::now();
+    for (int i=0;i<48;++i) for (int j=0;j<48;++j) {
+        Point p{(i+.5)*side/48,(j+.5)*side/48};
+        double v=coverage(p,w,c);
+        CHECK(v>=0 && v<=1);
+    }
+    std::cout<<"Coverage grid ms: "<<std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()<<"\n";
+    double tower=coverage(w.nodes[50].pos,w,c);
     c.towers=false;
+    CHECK(tower>coverage(w.nodes[50].pos,w,c));
     for (int t=0;t<8;++t) {
         a.refresh(w,c,true);
         d.refresh(w,c,true);
