@@ -14,7 +14,7 @@ constexpr int CELL_SIZE = 20;
 constexpr int COLS = 50;
 constexpr int NCELLS = COLS * COLS;
 
-enum class Algo { BFS, DFS, ASTAR };
+enum class Algo { BFS, GREEDY, ASTAR };
 
 struct PathResult
 {
@@ -24,7 +24,7 @@ struct PathResult
     double metres = 0.0;         // real length of the path
 };
 
-// h[i] = estimated steps from cell i to the goal (used by A* only)
+// h[i] = estimated steps from cell i to the goal (used by Greedy and A*)
 inline PathResult FindPath(Algo algo, int start,
     const std::vector<char>& blocked,
     const std::vector<char>& goal,
@@ -34,24 +34,23 @@ inline PathResult FindPath(Algo algo, int start,
     PathResult res;
 
     std::vector<int>  parent(NCELLS, -1);
-    std::vector<int>  cost(NCELLS, INT_MAX);
+    std::vector<int>  cost(NCELLS, INT_MAX);   // A*: cost so far; BFS/Greedy: "seen" flag
     std::vector<char> done(NCELLS, 0);
-    std::vector<int>  came(NCELLS, -1);                 // DFS: direction of travel
 
-    std::deque<int> list;                               // BFS queue / DFS stack
-    typedef std::tuple<int, int, int> Item;             // f, h, cell
-    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;   // A*
+    std::deque<int> list;                               // BFS queue
+    typedef std::tuple<int, int, int> Item;             // priority, tie-break, cell
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;   // Greedy, A*
 
     cost[start] = 0;
-    if (algo == Algo::ASTAR) open.push(Item(h[start] * 7, h[start] * 7, start));
-    else                     list.push_back(start);
+    if (algo == Algo::BFS)         list.push_back(start);
+    else if (algo == Algo::GREEDY) open.push(Item(h[start], 0, start));
+    else                           open.push(Item(h[start] * 7, h[start] * 7, start));
 
-    while (algo == Algo::ASTAR ? !open.empty() : !list.empty())
+    while (algo == Algo::BFS ? !list.empty() : !open.empty())
     {
         int c;
-        if (algo == Algo::ASTAR) { c = std::get<2>(open.top()); open.pop(); }
-        else if (algo == Algo::BFS) { c = list.front(); list.pop_front(); }
-        else { c = list.back();  list.pop_back(); }
+        if (algo == Algo::BFS) { c = list.front(); list.pop_front(); }
+        else { c = std::get<2>(open.top()); open.pop(); }
 
         if (done[c]) continue;
         done[c] = 1;
@@ -69,27 +68,7 @@ inline PathResult FindPath(Algo algo, int start,
         static const int dc[8] = { 1, -1, 0, 0, 1, -1, 1, -1 };
         static const int dr[8] = { 0, 0, 1, -1, 1, 1, -1, -1 };
 
-        // DFS keeps going straight: the current direction is added last,
-        // so it is explored first. It turns only when that way is not free.
-        int order[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-        if (algo == Algo::DFS && came[c] >= 0)
-        {
-            int* p = std::find(order, order + 8, came[c]);
-            std::rotate(p, p + 1, order + 8);
-        }
-        else if (algo == Algo::DFS)      // first move: head towards the goal
-        {
-            auto est = [&](int d)
-                {
-                    const int nc = col + dc[d], nr = row + dr[d];
-                    return (nc < 0 || nc >= COLS || nr < 0 || nr >= COLS)
-                        ? INT_MAX : h[nr * COLS + nc];
-                };
-            std::stable_sort(order, order + 8,
-                [&](int a, int b) { return est(a) > est(b); });
-        }
-
-        for (int d : order)
+        for (int d = 0; d < 8; ++d)
         {
             const int nc = col + dc[d], nr = row + dr[d];
             if (nc < 0 || nc >= COLS || nr < 0 || nr >= COLS) continue;
@@ -99,19 +78,23 @@ inline PathResult FindPath(Algo algo, int start,
             if (d >= 4 && (blocked[row * COLS + nc] || blocked[nr * COLS + col])) continue;
 
             const int step = d < 4 ? 10 : 14;
-            if (algo == Algo::DFS)
-            {
-                parent[n] = c;
-                came[n] = d;
-                list.push_back(n);
-            }
-            else if (algo == Algo::BFS)
+            if (algo == Algo::BFS)
             {
                 if (cost[n] == INT_MAX)
                 {
                     cost[n] = cost[c] + 1;
                     parent[n] = c;
                     list.push_back(n);
+                }
+            }
+            else if (algo == Algo::GREEDY)
+            {
+                // Greedy: only the estimate h decides; the cost so far is ignored
+                if (cost[n] == INT_MAX)
+                {
+                    cost[n] = cost[c] + step;
+                    parent[n] = c;
+                    open.push(Item(h[n], 0, n));
                 }
             }
             else if (cost[c] + step < cost[n])

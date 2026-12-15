@@ -24,7 +24,7 @@ struct Racer
     int    plans = 0;
 };
 
-static Racer  g_race[3];           // 0 = BFS, 1 = DFS, 2 = A*
+static Racer  g_race[3];           // 0 = BFS, 1 = Greedy, 2 = A*
 static bool   g_racing = false;
 static int    g_startBuilding = 6;   // 0=Admin 1=Library 2=Auditorium 3=SEECS 4=Academic B
 // 5=Cafeteria 6=Lab 7=Workshop 8=Boys 9=Girls hostel
@@ -251,7 +251,7 @@ void CRFmesh2View::UpdatePaths()
     int start = row * COLS + col;
 
     m_paths[0] = FindPath(Algo::BFS, start, blocked, goal, h);
-    m_paths[1] = FindPath(Algo::DFS, start, blocked, goal, h);
+    m_paths[1] = FindPath(Algo::GREEDY, start, blocked, goal, h);
     m_paths[2] = FindPath(Algo::ASTAR, start, blocked, goal, h);
 }
 
@@ -287,7 +287,7 @@ void CRFmesh2View::DrawPaths(CDC* pDC, int w, int h)
         return;
     }
 
-    const LPCTSTR  algoName[3] = { _T("BFS"), _T("DFS"), _T("A*") };
+    const LPCTSTR  algoName[3] = { _T("BFS"), _T("Greedy"), _T("A*") };
     const COLORREF color[3] = { RGB(0, 110, 255), RGB(255, 150, 0), RGB(0, 170, 0) };
 
     int  winner = -1;
